@@ -99,6 +99,10 @@ export function pose(a, state, cue, now, dt, talking, target, reduced) {
       ? smooth(reachAge / 0.22) * smooth((0.62 - reachAge) / 0.29)
       : 0
   const attention = watch ? cue.focus : 0
+  // Stagger the audience by seat, keeping the reaction in sync across clients.
+  const beat = attention && !reduced ? Math.max(0, cue.age - 0.055 * (p.seat % 4)) : 0
+  const flinch = beat && (cue.wrong || cue.right) ? Math.sin(beat * 10) * Math.exp(-4 * beat) : 0
+  const lean = attention ? cue.pressure * attention : 0
   const yaw = attention
     ? T.MathUtils.lerp(look.horizontal, lookAtSeat(p.seat, watch.seat, state.seatCount), attention)
     : look.horizontal
@@ -116,7 +120,7 @@ export function pose(a, state, cue, now, dt, talking, target, reduced) {
   const shift = a.yaw * 0.17 + eyes.yaw
   for (const { eye, cover } of a.eyes) {
     eye.rotation.set(clamp(a.pitch * 0.23 + eyes.pitch, -0.15, 0.15), clamp(shift, -0.22, 0.22), 0)
-    const close = Math.max(eyes.closed * (1 - press), down * 0.96)
+    const close = Math.max(eyes.closed * (1 - press), down * 0.96, cue?.wrong ? 1.7 * flinch : 0)
     eye.scale.y = Math.max(0.02, 1 - close)
     if (cover) {
       cover.visible = close > 0.06
@@ -139,10 +143,10 @@ export function pose(a, state, cue, now, dt, talking, target, reduced) {
   a.torso.position.set(
     0,
     -0.24 + 0.00546 * breath - 0.03 * down + 0.007 * a.accent * movement + 0.091 * cheer + em.lift,
-    0.02 * down + 0.04 * reach + 0.008 * a.voice,
+    0.02 * down + 0.04 * reach + 0.008 * a.voice + 0.012 * lean - 0.027 * flinch,
   )
   a.torso.rotation.set(
-    26 * rad * down + 0.28 * reach - 0.09 * cheer,
+    26 * rad * down + 0.28 * reach - 0.09 * cheer + 0.074 * lean - 0.13 * flinch,
     0.3 * a.yaw,
     idle * 1.82 * rad,
     'YXZ',
@@ -167,6 +171,7 @@ export function pose(a, state, cue, now, dt, talking, target, reduced) {
   a.pivot.rotation.set(
     0.7 * a.pitch +
       em.nod +
+      (cue?.wrong ? -0.12 : 0.15) * flinch +
       eyes.pitch * glance +
       down * 0.45 -
       movement * (open * 9 + a.accent * 5) * rad,

@@ -42,6 +42,11 @@ function shuffle(list) {
   }
   return out
 }
+const quickBonus = (questions) => (questions < 7 ? 2 : 0)
+export function pointsFor(place, questions) {
+  const base = place === 1 ? 5 : place === 2 ? 3 : 2
+  return base + quickBonus(questions)
+}
 function seat(profile, bot = false) {
   return {
     id: randomUUID(),
@@ -136,11 +141,13 @@ export class Room {
     p.since = now
     if (this.host === p.id && this.humans.length) this.host = this.humans[0].id
     if (!leaving) return
+    const next = this.players.indexOf(p)
     this.players = this.players.filter((q) => q !== p)
     if (this.host === p.id) this.host = this.humans[0]?.id
-    if (this.phase === 'play') {
-      if (this.players.length < 2) this.reset()
-      else if (this.asker === p.id || (!this.event && !this.contenders().length)) this.advance(now)
+    if (this.phase !== 'lobby' && this.players.length < 2) this.reset()
+    else if (this.phase === 'play') {
+      if (this.asker === p.id) this.advance(now, next)
+      else if (!this.event && !this.guessing) this.lastChance = this.contenders().length === 1
     }
   }
   bots(n) {
@@ -152,9 +159,10 @@ export class Room {
   }
   reset() {
     this.phase = 'lobby'
+    this.lastChance = false
     this.deck = []
     this.cardIndex = cards
-    this.round = 0
+    this.round = this.played = 0
     this.asker = this.event = this.question = null
     this.guessing = null
     this.deadline = null
@@ -162,6 +170,11 @@ export class Room {
     for (const p of this.players)
       Object.assign(p, {
         score: 0,
+        gained: 0,
+        questions: 0,
+        finish: null,
+        turns: 0,
+        missedAt: null,
         status: 'waiting',
         card: null,
         hidden: new Set(),
@@ -190,10 +203,13 @@ export class Room {
         gained: 0,
         missedAt: null,
         turns: 0,
+        finish: null,
+        questions: 0,
       })
     })
     this.dealAt = now
     this.round++
+    this.lastChance = false
     this.played = 0
     this.phase = 'play'
     this.event = null
@@ -208,8 +224,8 @@ export class Room {
     this.question = null
     this.turn++
     const left = this.contenders()
-    if (!left.length || left.every((p) => p.bot)) {
-      for (const p of left) p.status = 'out'
+    this.lastChance = left.length === 1
+    if (!left.length) {
       this.phase = this.round >= this.config.rounds ? 'final' : 'results'
       this.deadline = this.asker = null
       return
@@ -228,11 +244,11 @@ export class Room {
     }
   }
   guess(p, key, now) {
-    // SOMSettings.LockSeconds = 3. Do not calculate or publish the outcome
+    // The active guess handler uses a five-second lock. Do not publish results
     // until the lock has expired, even on the final guess of a round.
     this.guessing = { player: p.id, key, at: now }
     this.question = null
-    this.deadline = now + 3000
+    this.deadline = now + 5000
   }
   reveal(p, now) {
     const { key } = this.guessing
@@ -240,13 +256,15 @@ export class Room {
     const correct = key === p.card
     if (correct) {
       p.status = 'won'
-      p.gained = Math.max(10, 100 - this.played++ * 10 - (p.turns - 1) * 5)
+      p.finish = ++this.played
+      p.gained = pointsFor(p.finish, p.questions)
       p.score += p.gained
     } else {
       p.missedAt = now
       p.tried.push(key)
       p.hidden.add(key)
-      if (--p.lives === 0) p.status = 'out'
+      // The final seat gets a single guess, even on a multiple-life table.
+      if (--p.lives === 0 || this.lastChance) p.status = 'out'
     }
     this.event = {
       id: randomUUID(),
@@ -255,9 +273,18 @@ export class Room {
       correct,
       key,
       gained: p.gained,
+      bonus: correct ? quickBonus(p.questions) : 0,
+      finish: p.finish,
       player: p.id,
     }
-    this.deadline = now + (correct ? 2350 : 2600)
+    const lastMiss = !correct && p.lives > 0 && this.lastChance
+    this.deadline = now + (correct ? 4600 : lastMiss ? 4000 : p.lives ? 2600 : 5600)
+  }
+  pass(p, now) {
+    // Count completed passes and timeouts, not speech, card flips or guesses.
+    p.questions++
+    if (this.lastChance) p.status = 'passed'
+    this.advance(now)
   }
   ask(p, prompt) {
     const answer = prompt.yes.includes(p.card)
@@ -294,12 +321,12 @@ export class Room {
     if (p.bot) {
       // Guess only among cards consistent with the clues seen by this bot.
       const possible = this.possible(p)
-      if (possible.length === 1 || p.turns >= 3) {
+      if (possible.length === 1 || p.turns >= 3 || this.lastChance) {
         this.guess(p, possible[randomInt(possible.length)], now)
         return true
       }
     }
-    this.advance(now)
+    this.pass(p, now)
     return true
   }
   possible(p) {
@@ -327,6 +354,7 @@ export class Room {
       this.reset()
       return true
     }
+    if (this.players.length < 2 && (type === 'next' || type === 'again')) return false
     if (host && type === 'next' && this.phase === 'results') {
       this.deal(now)
       return true
@@ -381,7 +409,7 @@ export class Room {
       const prompt = this.availablePrompts(p).find((q) => q.id === value)
       if (!prompt) return false
       this.ask(p, prompt)
-    } else if (type === 'pass') this.advance(now)
+    } else if (type === 'pass') this.pass(p, now)
     else if (type === 'guess' && this.deck.includes(key) && !p.hidden.has(key)) {
       this.guess(p, key, now)
     } else return false
@@ -398,6 +426,8 @@ export class Room {
       host,
       asker,
       deadline,
+      lastChance: phase === 'play' && this.lastChance,
+      stake: phase === 'play' && !event ? pointsFor(this.played + 1, me.questions) : undefined,
       event,
       guessing: this.guessing,
       dealAt: phase === 'play' ? this.dealAt : null,
@@ -425,6 +455,9 @@ export class Room {
         look: p.look,
         score: p.score,
         gained: p.gained,
+        finish: reveal ? p.finish : undefined,
+        questions: reveal ? p.questions : undefined,
+        lastGuess: reveal ? p.tried.at(-1) : undefined,
         missedAt: phase === 'play' ? p.missedAt : undefined,
         online: p.online,
         bot: p.bot,

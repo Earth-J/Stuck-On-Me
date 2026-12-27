@@ -1,0 +1,553 @@
+/* Aiming and zoom share the same coordinate space as the camera. */
+.reticle,
+.zoom-rail {
+  display: none;
+}
+.immersive .reticle {
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  z-index: 6;
+  width: 23px;
+  height: 23px;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 1px 1px #2e1105cc);
+}
+.reticle span:empty {
+  display: none;
+}
+.reticle i {
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid #421d0d;
+  border-radius: 100%;
+  background: #fff9e9;
+  box-shadow: 0 0 0 1px #fff2c88a;
+}
+.reticle.over i {
+  background: #ffbf35;
+  width: 9px;
+  height: 9px;
+  box-shadow:
+    0 0 0 2px #fff5cf,
+    0 1px 5px #512511aa;
+}
+.reticle span:not(:empty) {
+  position: absolute;
+  top: calc(100% + 4px);
+  width: max-content;
+  max-width: min(75vw, 25em);
+  text-align: center;
+  overflow-wrap: anywhere;
+  font:
+    500 clamp(14px, 2.3vh, 26px)/1.35 Mitr,
+    sans-serif;
+  padding: 0.32em 1.1em 0.43em;
+  color: var(--ink);
+  background: url(/ui/Felt_Pill_Cream.webp) center/116% 134% no-repeat;
+}
+.free-look,
+.free-look * {
+  cursor: none !important;
+}
+.free-look .control-hint {
+  font-size: 0;
+}
+.free-look .control-hint:after {
+  content: 'Esc ปล่อยเมาส์';
+  font-size: clamp(11px, 1.55vh, 20px);
+}
+.immersive .tile {
+  contain: layout style size;
+}
+.immersive .tile.aimed {
+  outline: 2px solid #ffcf50;
+  box-shadow: 0 1px 10px #ffb43c88;
+}
+.immersive .tile.aimed.down {
+  outline: none;
+  box-shadow: none;
+}
+.immersive.touch-look .zoom-rail {
+  display: flex;
+  position: fixed;
+  z-index: 5;
+  left: calc(var(--sail) + 8px);
+  top: 44%;
+  transform: translateY(-50%);
+  width: 37px;
+  padding: 6px 0;
+  gap: 3px;
+  flex-direction: column;
+  align-items: center;
+  color: #fff2cb;
+  background: url(/ui/Felt_Panel_Walnut.webp) center/112% 108% no-repeat;
+  pointer-events: auto;
+  touch-action: none;
+  line-height: 1;
+  user-select: none;
+}
+.zoom-rail input {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  margin: 0;
+  padding: 0;
+  width: 36px;
+  height: clamp(69px, 20vh, 174px);
+  accent-color: #ffbd37;
+  touch-action: none;
+  border: none;
+  background: none;
+}
+.zoom-rail b {
+  font-weight: 500;
+  font-size: 18px;
+}
+.immersive .opponent[data-edge] {
+  --arr: '←';
+  display: flex;
+  position: fixed;
+  transform: translate(-50%, -50%);
+  background: url(/ui/Felt_Slab_Cream.webp) center/109% 133% no-repeat;
+  text-shadow: none;
+  color: var(--ink);
+  padding: 0.34em 0.35em 0.46em 1.65em;
+  font-size: clamp(10px, 2vh, 17px);
+  filter: drop-shadow(0 2px 2px #21050455);
+  z-index: 3;
+}
+.immersive.touch-look .opponent[data-edge='left'] {
+  margin-left: calc(43px + var(--sail));
+}
+.immersive .opponent[data-edge='right'] {
+  --arr: '→';
+  padding-inline: 0.35em 1.65em;
+  margin-left: calc(-1 * var(--sair));
+}
+.immersive .opponent[data-edge='top'] {
+  --arr: '↑';
+}
+.immersive .opponent[data-edge='bottom'] {
+  --arr: '↓';
+}
+.immersive .opponent[data-edge]::after {
+  content: var(--arr);
+  position: absolute;
+  left: 0.36em;
+  top: 50%;
+  transform: translateY(-50%);
+  font:
+    900 1.3em/1 Arial,
+    sans-serif;
+  -webkit-text-stroke: 0.04em;
+}
+.immersive .opponent[data-edge='right']::after {
+  left: auto;
+  right: 0.36em;
+}
+.immersive .opponent[data-edge] small,
+.immersive .opponent[data-edge] .their-card span,
+.immersive .opponent[data-edge] .their-card {
+  display: block;
+  text-shadow: none;
+  color: var(--ink);
+  padding: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+  font-size: 1em;
+  line-height: 1.33;
+}
+.immersive .opponent[data-edge] .their-card {
+  font-size: 0.87em;
+  font-weight: 400;
+}
+.immersive .opponent.asking[data-edge] {
+  background-image: url(/ui/Felt_Slab_Sun.webp);
+  background-size: 110% 133%;
+}
+.immersive .opponent.speaking[data-edge] small {
+  color: #236039;
+}
+.immersive .opponent.aimed,
+.immersive .their-card.aimed span {
+  color: #ffcb5a;
+}
+@media (max-height: 460px) {
+  .immersive .opponent[data-edge] {
+    font-size: 10px;
+    padding-block: 2px 4px;
+  }
+  .immersive .opponent[data-edge] .their-card {
+    font-size: 10px;
+  }
+}
+@media (max-width: 540px) {
+  .immersive .opponent[data-edge] {
+    font-size: 10px;
+    padding-left: 1.25em;
+  }
+  .immersive .opponent[data-edge]::after {
+    left: 0.14em;
+  }
+}
+/* Three beats on a suspended card. Both phases seek to the room's clock. */
+.pending-guess,
+.spoken-guess {
+  display: flex;
+  align-items: center;
+  gap: 0.42em;
+}
+.pending-guess {
+  padding: 0.14em 0.4em;
+}
+.pending-guess b {
+  display: grid;
+  place-items: center;
+  font:
+    500 1.38em/1 Mitr,
+    sans-serif;
+  width: 1.36em;
+  height: 1.78em;
+  margin-right: 0.42em;
+  color: #482510;
+  background: url(/ui/Felt_Check_Cream.webp) center/137% 134% no-repeat;
+  filter: drop-shadow(0 0.09em 0.05em #5c2f1680);
+  animation: question-flip 0.9s var(--elapsed) ease-in-out infinite;
+}
+.pending-guess i {
+  width: 0.58em;
+  height: 0.58em;
+  border-radius: 50%;
+  background: #f9dfb8;
+  box-shadow:
+    0 0.08em 0.1em #63301270,
+    inset 0 1px #fff4ce;
+  animation: beat 0.9s var(--elapsed) infinite;
+}
+.pending-guess i:nth-child(3) {
+  animation-delay: calc(var(--elapsed) - 0.6s);
+}
+.pending-guess i:nth-child(4) {
+  animation-delay: calc(var(--elapsed) - 0.3s);
+}
+.locked .guess-bubble {
+  width: max-content;
+  min-height: 3.36em;
+}
+.spoken-guess {
+  display: none;
+  min-width: 0;
+}
+.spoken-guess strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.94em;
+}
+.spoken-guess.long strong {
+  font-size: 0.65em;
+}
+.show-word .spoken-guess {
+  display: flex;
+}
+.show-word .pending-guess {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .locked .guess-bubble {
+    animation-delay: calc(0.15s + var(--elapsed));
+  }
+  .locked .guess-name {
+    animation-duration: 5s;
+    animation-delay: var(--elapsed);
+  }
+  .show-word .spoken-guess {
+    animation: word-in 0.32s calc(var(--elapsed) + 2s) cubic-bezier(0.24, 1.6, 0.52, 1) both;
+  }
+  .reticle.over span {
+    animation: word-in 0.13s ease-out both;
+  }
+}
+@keyframes beat {
+  0%,
+  27% {
+    background: #ffb72c;
+    transform: translateY(-0.08em) scale(1.06);
+  }
+  34%,
+  100% {
+    background: #f9dfb8;
+    transform: none;
+  }
+}
+@keyframes question-flip {
+  0%,
+  100% {
+    transform: perspective(6em) rotateY(0);
+  }
+  50% {
+    transform: perspective(6em) rotateY(180deg);
+  }
+}
+@keyframes word-in {
+  from {
+    opacity: 0;
+    transform: scale(0.65) translateY(0.15em);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pending-guess * {
+    animation: none !important;
+  }
+}
+body:is([data-screen='results'], [data-screen='final']) .room-canvas {
+  display: block;
+  filter: brightness(0.54) blur(2px);
+}
+body:is([data-screen='results'], [data-screen='final']) #app {
+  height: 100dvh;
+  padding-block: calc(var(--sait) + 1.7vh) calc(var(--saib) + 1.9vh);
+  gap: 1vh;
+  overflow: hidden;
+}
+.results.tally {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: url(/ui/Felt_Panel_Walnut.webp) center/106% 107% no-repeat;
+  min-height: 0;
+  width: min(94vw, 130vh, 1050px);
+  max-height: 100%;
+  font-size: clamp(13px, min(2.45vw, 3.45vh), 29px);
+  padding: 1.08em 1.8em 0.95em;
+  text-align: left;
+  filter: drop-shadow(0 7px 12px #180a0585);
+}
+.tally-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.55em;
+}
+.tally-title > div {
+  min-width: 0;
+}
+.tally-title h2 {
+  display: block;
+  color: #fff2db;
+  font-size: 1.63em;
+  font-weight: 500;
+  line-height: 1.2;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.15em #341707;
+  text-shadow: 0 0.08em #341707;
+}
+.tally-title p {
+  font-size: 1em;
+  color: #ffc450;
+}
+.tally-title p,
+.tally .player strong,
+.tally .player small,
+.awards > span {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.tally .awards {
+  max-width: 58%;
+  display: grid;
+  justify-items: end;
+  gap: 0.32em;
+  font-size: 0.78em;
+  color: var(--ink);
+}
+.awards > span {
+  background: url(/ui/Felt_Pill_Cream.webp) center/122% 146% no-repeat;
+  padding: 0.24em 1.2em 0.34em;
+}
+.awards > span:first-child {
+  background-image: url(/ui/Felt_Pill_Sun.webp);
+}
+.awards .glyph {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 0.45em;
+  width: 1em;
+  height: 1em;
+}
+.tally .rank {
+  overflow: auto;
+  overscroll-behavior: contain;
+  gap: 0.26em;
+  margin: 0.51em 0 0;
+  padding: 0.12em 0.2em 0.33em;
+  grid-auto-rows: max-content;
+  scrollbar-width: thin;
+  scrollbar-color: #ffd498 #432411;
+}
+.tally .rank .player {
+  display: grid;
+  grid-template-columns: 1.3em 2em minmax(0, 1fr) auto auto auto;
+  gap: 0.52em;
+  align-items: center;
+  min-height: 3.1em;
+  background: url(/ui/Felt_Slab_Cream.webp) center/109% 133% no-repeat;
+  font-size: 1em;
+  padding: 0.25em 1em 0.33em;
+  filter: drop-shadow(0 0.09em 0.06em #240c0780);
+}
+.tally .rank .champion {
+  background: url(/ui/Felt_Slab_Sun.webp) center/109% 133% no-repeat;
+}
+.tally .player strong {
+  font-weight: 500;
+  line-height: 1.34;
+}
+.tally .player .glyph {
+  vertical-align: middle;
+  margin-left: 0.33em;
+  width: 0.83em;
+  height: 0.83em;
+}
+.tally .rank em,
+.tally .rank b {
+  font-weight: 500;
+  font-style: normal;
+  text-align: center;
+  font-size: 1.28em;
+  line-height: 1.1;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.15em #3c1e0d;
+  color: #fff6dd;
+  text-shadow: 0 0.065em #3c1e0d;
+}
+.tally .rank .art {
+  padding: 0.19em;
+  width: 2em;
+  height: 2.25em;
+  object-fit: contain;
+  border: 0;
+  background: #ffedce;
+  box-shadow: 0 0.1em 0.15em #42200766;
+  border-radius: 0.17em;
+}
+.tally .player span {
+  font-size: 0.88em;
+  color: #42632d;
+}
+.tally .player small {
+  width: auto;
+  font-size: 0.8em;
+  line-height: 1.4;
+  color: #552d18;
+}
+.tally .actions {
+  margin-top: 0.85em;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+}
+.tally .actions button {
+  flex: 0 0 auto;
+  min-height: 0;
+  font-size: 1em;
+  padding: 0.42em 1.25em 0.56em;
+  width: auto;
+}
+.tally .waiting {
+  padding-top: 0.8em;
+  text-align: right;
+  font-size: 0.88em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tally .rank .player {
+    animation: score-in 0.28s calc(var(--order) * 63ms) cubic-bezier(0.25, 1.25, 0.5, 1) both;
+  }
+  @keyframes score-in {
+    from {
+      opacity: 0;
+      transform: translateX(-3%);
+    }
+  }
+}
+@media (min-aspect-ratio: 1/1) {
+  .results.tally:has(.player:nth-child(6)) {
+    font-size: clamp(13px, 2.65vh, 25px);
+  }
+  .results.tally:has(.player:nth-child(7)) {
+    font-size: clamp(13px, 2.23vh, 22px);
+  }
+}
+@media (max-height: 500px) {
+  .results.tally {
+    width: min(94vw, 162vh);
+    padding: 0.75em 1.5em;
+    font-size: clamp(12px, 3.5vh, 17px);
+  }
+  .tally .actions {
+    margin-top: 0.35em;
+  }
+  .tally .rank .player {
+    min-height: 2.6em;
+    padding-block: 0.12em 0.2em;
+  }
+  .tally .rank .art {
+    height: 2em;
+  }
+  .tally-title p {
+    line-height: 1.25;
+  }
+  .tally .rank {
+    margin-top: 0.21em;
+  }
+  body:is([data-screen='results'], [data-screen='final']) header button {
+    min-height: 32px;
+    height: 32px;
+    font-size: 13px;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .results.tally {
+    padding: 1.25em;
+    font-size: clamp(13px, 3vw, 25px);
+  }
+  .tally-title {
+    display: grid;
+    grid-template-columns: 100%;
+    gap: 0.45em;
+  }
+  .tally .awards {
+    max-width: 100%;
+    justify-items: start;
+  }
+  .tally .rank .player {
+    gap: 0.32em;
+    padding-inline: 0.7em;
+  }
+  .tally .player > small {
+    display: none;
+  }
+  .tally .rank .player {
+    grid-template-columns: 1.3em 2em minmax(0, 1fr) auto auto;
+  }
+}
+[data-guessing] .reticle,
+[data-guessing] .zoom-rail {
+  display: none !important;
+}
+.immersive .controls button[data-cap],
+.immersive .their-card {
+  touch-action: none;
+}
+.immersive .opponent[data-edge] .their-card {
+  pointer-events: none !important;
+}
+.immersive .tile.down .glyph {
+  display: none !important;
+}

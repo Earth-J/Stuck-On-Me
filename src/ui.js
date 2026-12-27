@@ -127,7 +127,7 @@ export function how() {
       [
         '48735c4fae',
         'ดูการ์ดของเพื่อน',
-        'ปัดจอหรือลากเมาส์เพื่อมองรอบโต๊ะ กดแว่นขยายเพื่อซูม ชี้เมาส์หรือแตะการ์ดค้างไว้เพื่ออ่านชื่อเต็ม แตะสั้น ๆ เพื่อคว่ำหรือเปิดคืน',
+        'คลิกโต๊ะเพื่อล็อกเมาส์ เล็งแล้วคลิก กด Esc เพื่อปล่อย หมุนหรือกดลูกกลิ้งเพื่อซูม บนจอสัมผัสให้ปัดฝั่งซ้าย แตะฝั่งขวาเพื่อเลือก และเลื่อนแถบเพื่อซูม',
       ],
       [
         'f12958816a',
@@ -142,7 +142,7 @@ export function how() {
     ]
       .map(([k, t, b]) => '<div>' + art(k) + '<div><b>' + t + '</b><p>' + b + '</p></div></div>')
       .join('') +
-    '</div><p>คนแรกที่ทายถูกได้ 100 คะแนน ลด 10 ตามลำดับที่ทายถูก และ 5 ต่อแต่ละตาที่เพิ่มขึ้น ขั้นต่ำ 10 คะแนน คนที่สะสมแต้มได้มากที่สุดชนะ</p>' +
+    '</div><p>คนแรกที่ทายถูกได้ 5 แต้ม คนที่สองได้ 3 แต้ม คนถัดไปได้ 2 แต้ม ถ้าผ่านหรือหมดเวลารวมกันไม่เกิน 6 ครั้งในรอบนั้นจะได้เพิ่ม 2 แต้ม เมื่อเหลือคนเดียวจะทายได้อีกครั้งเดียว ถ้าผ่านหรือหมดเวลาจะจบรอบ</p>' +
     act('close', 'เข้าใจแล้ว', 'primary yellow')
   )
 }
@@ -238,15 +238,28 @@ function revealHud(s, asker, mine) {
     '<div class="guess-bubble">' + art(guess.key) + '<strong>' + e(guess.name) + '?</strong></div>'
   if (!result) {
     return (
-      '<div class="spotlight locked" role="status"><div class="guess-name">' +
+      '<div class="spotlight locked" role="status" style="--elapsed:-' +
+      Math.max(0, s.now - s.guessing.at) +
+      'ms"><div class="guess-name">' +
       who +
       (card ? '<small>' + e(card.name) + '</small>' : '') +
       '</div>' +
-      bubble +
-      '</div>'
+      '<div class="guess-bubble"><div class="pending-guess" aria-label="กำลังลุ้น"><b>?</b><i></i><i></i><i></i></div><div class="spoken-guess">' +
+      art(guess.key) +
+      '<strong>' +
+      e(guess.name) +
+      '?</strong></div></div></div>'
     )
   }
   const hit = result.correct
+  const placement =
+    result.finish === 1 ? 'ทายถูกคนแรก' : result.finish === 2 ? 'ทายถูกคนที่สอง' : 'ทายถูก'
+  const breakdown = hit
+    ? placement +
+      ' +' +
+      (result.gained - result.bonus) +
+      (result.bonus ? ' · ตอบไว +' + result.bonus : '')
+    : ''
   const details = hit
     ? 'การ์ด ' + e(guess.name) + ' · +' + result.gained + ' คะแนน'
     : (card ? 'การ์ด ' + e(card.name) : 'เหลือ ' + asker.lives + ' ชีวิต') + ' · ทาย ' + e(guess.name)
@@ -267,9 +280,11 @@ function revealHud(s, asker, mine) {
       : '') +
     '<div>' +
     (hit
-      ? '+' + result.gained + ' แต้ม'
+      ? breakdown
       : card
-        ? 'ลูกโป่งแตก! รอบนี้เธอตอบได้อย่างเดียว'
+        ? asker.lives
+          ? 'หมดโอกาสทายแล้ว จบรอบนี้'
+          : 'ลูกโป่งแตก! รอบนี้เธอตอบได้อย่างเดียว'
         : 'เธอเสียลูกโป่งไป 1 ลูก · เหลือ ' + asker.lives + ' ชีวิต') +
     '</div>' +
     (hit ? '' : '<small>คุณทายว่า&#58; ' + e(guess.name) + '</small>') +
@@ -299,8 +314,8 @@ export function boardHint(s, selecting) {
   const action = selecting
     ? 'แตะเพื่อทาย'
     : globalThis.matchMedia?.('(pointer: coarse)').matches
-      ? 'แตะคว่ำ · กดค้างดูชื่อ'
-      : 'คลิกคว่ำ · ชี้ดูชื่อ'
+      ? 'ปัดฝั่งซ้าย · แตะฝั่งขวา'
+      : 'คลิกโต๊ะเพื่อล็อกเมาส์'
   return action + ' · ' + (s.deck.length - s.hidden.length) + ' ใบ'
 }
 export function play(s, sound, selecting) {
@@ -362,21 +377,27 @@ export function play(s, sound, selecting) {
       '">' +
       (q.answer ? 'ใช่' : 'ไม่ใช่') +
       '</b>'
-    : solo
-      ? mine
-        ? 'เลือกคำถามหรือทายการ์ด'
-        : 'รอบอทเลือกคำถาม'
-      : asker.bot
-        ? 'บอทกำลังคิด…'
-        : mine
-          ? 'ถามเพื่อนในห้องเสียง Discord'
-          : 'ตอบเพื่อนในห้องเสียง Discord'
+    : s.lastChance && mine
+      ? 'โอกาสสุดท้าย · ผ่านแล้วจบรอบ'
+      : solo
+        ? mine
+          ? 'เลือกคำถามหรือทายการ์ด'
+          : 'รอบอทเลือกคำถาม'
+        : asker.bot
+          ? 'บอทกำลังคิด…'
+          : mine
+            ? 'ถามเพื่อนในห้องเสียง Discord'
+            : 'ตอบเพื่อนในห้องเสียง Discord'
   const age = s.now - (s.deadline - s.config.seconds * 1000)
   const announce =
     mine && !selecting && !q && age >= 0 && age < 2200
       ? '<div class="my-turn" role="status" style="--elapsed:-' +
         age +
-        'ms"><b>ตาเล่นของคุณ</b><span>ถามคำถามตอบว่าใช่หรือไม่ เพียง 1 ข้อ</span></div>'
+        'ms"><b>' +
+        (s.lastChance ? 'โอกาสสุดท้าย' : 'ตาเล่นของคุณ') +
+        '</b><span>' +
+        (s.lastChance ? 'ทายได้ครั้งเดียว ถ้าผ่านหรือหมดเวลาจะจบรอบ' : 'ถามคำถามตอบว่าใช่หรือไม่ เพียง 1 ข้อ') +
+        '</span></div>'
       : ''
   const turn =
     announce +
@@ -448,7 +469,7 @@ export function play(s, sound, selecting) {
                 'guess',
                 i('Target') + 'ทายการ์ด',
                 'yellow',
-                'data-cap="guess" title="ทายการ์ด" aria-label="ทายการ์ด"',
+                'data-cap="guess" title="ทายการ์ด · +' + s.stake + ' แต้ม" aria-label="ทายการ์ด"',
               )
             : '<b>คว่ำการ์ดที่ตัดออกได้เลย</b>')
   return (
@@ -458,19 +479,16 @@ export function play(s, sound, selecting) {
     (show ? revealHud(s, asker, mine) : turn) +
     '<div class="look-controls">' +
     iconBtn('emotes', 'Puppet', 'แสดงท่าทาง') +
-    iconBtn('focus', 'ZoomIn', 'ซูมกระดาน') +
-    iconBtn('seats', 'Users', 'มองเพื่อน') +
-    iconBtn('viewleft', 'ChevronLeft', 'มองซ้าย') +
-    iconBtn('center', 'Target', 'มองตรงกลาง') +
-    iconBtn('viewright', 'ChevronRight', 'มองขวา') +
-    '</div><div class="boardtitle"><span>' +
+    '</div><div class="reticle" aria-hidden="true"><i></i><span></span></div>' +
+    '<label class="zoom-rail"><b>+</b><input aria-label="ซูมกล้อง" type="range" min="1" max="2.5" step="0.01" value="1"><b>−</b></label>' +
+    '<div class="boardtitle"><span>' +
     (s.kind === 'discord' ? i('Mic') : '') +
     i('Heart') +
     ' ' +
     me.lives +
     ' &nbsp; <img class="glyph" alt="" src="/ui/Coin.webp"> ' +
     me.score +
-    ' คะแนน</span><span>' +
+    ' คะแนน</span><span class="control-hint">' +
     boardHint(s, selecting) +
     '</span></div>' +
     board +
@@ -508,30 +526,86 @@ export function ranking(s, reveal = false) {
   )
 }
 export function results(s, sound) {
-  const last = s.phase === 'final',
-    your = s.players.find((p) => p.id === s.me)
-  const max = Math.max(...s.players.map((p) => p.score))
-  const winners = s.players
-    .filter((p) => p.score === max)
-    .map((p) => e(p.name))
-    .join(' และ ')
+  const last = s.phase === 'final'
+  const byScore = [...s.players].sort(
+    (a, b) => b.score - a.score || b.gained - a.gained || (a.finish ?? 99) - (b.finish ?? 99),
+  )
+  const won = byScore.filter((p) => p.status === 'won')
+  const first = won.find((p) => p.finish === 1)
+  const fewest = [...won].sort((a, b) => a.questions - b.questions)[0]
+  const winner = [...won].sort((a, b) => b.gained - a.gained || a.finish - b.finish)[0]
+  const winners = byScore.filter((p) => p.score && p.score === byScore[0].score)
+  const title = last
+    ? winners.length
+      ? winners.map((p) => e(p.name)).join(' และ ') + ' ชนะเกมนี้'
+      : 'ไม่มีใครทายถูกเลย'
+    : winner
+      ? e(winner.name) + ' ชนะรอบนี้'
+      : 'ไม่มีใครทายถูกเลย'
+  const name = (key) => e(s.deck.find((c) => c.key === key)?.name)
+  const rows = byScore
+    .map((p, j) => {
+      const badge = last ? winners.includes(p) : p === winner
+      const outcome =
+        p.status === 'won'
+          ? 'ทายถูก'
+          : p.status === 'passed'
+            ? 'ผ่าน'
+            : p.lastGuess
+              ? 'ทายว่า ' + name(p.lastGuess)
+              : 'ไม่ได้ทาย'
+      return (
+        '<div class="player' +
+        (badge ? ' champion' : '') +
+        '" style="--order:' +
+        j +
+        '"><em>' +
+        (j + 1) +
+        '</em>' +
+        art(p.card) +
+        '<div><strong>' +
+        e(p.name) +
+        (badge ? i('Crown') : '') +
+        '</strong><small>' +
+        name(p.card) +
+        ' · ' +
+        outcome +
+        '</small></div><span>' +
+        (p.gained ? '+' + p.gained : '') +
+        '</span><b>' +
+        p.score +
+        '</b><small>แต้ม</small></div>'
+      )
+    })
+    .join('')
   return (
     bar(act('leave', i('Home') + ' เมนู', 'help'), sound) +
-    '<section class="results paper"><h2>' +
-    i('Trophy') +
-    (last ? 'จบเกม' : 'จบรอบที่ ' + s.round) +
+    '<section class="results tally"><div class="tally-title"><div><h2>' +
+    (last ? 'คะแนนสุดท้าย' : 'รอบ ' + s.round + '/' + s.config.rounds) +
     '</h2><p>' +
-    (last && max ? winners + ' ชนะ! · ' : '') +
-    'การ์ดของคุณคือ <b>' +
-    e(s.deck.find((c) => c.key === your.card)?.name) +
-    '</b></p>' +
-    ranking(s, true) +
+    title +
+    '</p></div>' +
+    '<div class="awards"><span>' +
+    i('Timer') +
+    'ทายเร็วที่สุด · ' +
+    (first ? e(first.name) : 'ไม่มี') +
+    '</span><span>' +
+    i('Mic') +
+    'ถามคำถามน้อยที่สุด · ' +
+    (fewest ? e(fewest.name) + ' · ' + fewest.questions + ' คำถาม' : 'ไม่มี') +
+    '</span></div></div><div class="rank" tabindex="0">' +
+    rows +
+    '</div>' +
     (s.host === s.me
       ? '<div class="actions">' +
         act('reset', 'ห้องรอ', 'primary cream') +
-        act(last ? 'again' : 'next', last ? 'เล่นอีกครั้ง' : 'รอบถัดไป', 'primary yellow') +
+        act(
+          last ? 'again' : 'next',
+          i('ChevronRight') + (last ? 'เล่นอีกครั้ง' : 'รอบถัดไป'),
+          'primary yellow',
+        ) +
         '</div>'
-      : '<p>รอเจ้าห้อง…</p>') +
+      : '<p class="waiting">รอเจ้าห้องเริ่ม' + (last ? 'เกมใหม่' : 'รอบถัดไป') + '…</p>') +
     '</section>'
   )
 }

@@ -134,23 +134,24 @@ try {
   await page.waitForTimeout(850)
   await sample('table', 4000)
   await page.evaluate(() => {
-    const btn = (dir) => document.querySelector('[data-do="' + dir + '"]').click()
+    const btn = (key) =>
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
     let n = 0
     window.panTimer = setInterval(() => {
-      btn(['viewright', 'viewleft', 'viewleft', 'viewright'][n++ % 4])
+      btn(['ArrowRight', 'ArrowLeft', 'ArrowLeft', 'ArrowRight'][n++ % 4])
     }, 390)
   })
   await sample('pan', 3300)
   await page.evaluate(() => {
     clearInterval(window.panTimer)
-    document.querySelector('[data-do=center]').click()
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
   })
   await page.waitForTimeout(300)
   const wrong = room.deck[8]
   room.guess(room.active, wrong, Date.now())
   report()
   await page.locator('.locked').waitFor({ state: 'attached' })
-  await sample('guess', 3000)
+  await sample('guess', 5000)
   room.tick(room.deadline)
   report()
   await page.locator('.miss').waitFor({ state: 'attached' })

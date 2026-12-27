@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { seatAngle, wrap } from './seating.js'
+import { tableInput } from './aim.js'
 import { rig, pose } from './puppet.js'
 import { moment, smooth } from './motion.js'
 import { envelope } from './deal.js'
@@ -15,7 +16,7 @@ function model(n) {
   if (!models.has(n))
     models.set(
       n,
-      loader.loadAsync('/friends/' + n + '.glb?v=rig3').then((g) => {
+      loader.loadAsync('/friends/' + n + '.glb?v=rig4').then((g) => {
         const body = g.scene.getObjectByName('body')
         body.material.color.set(
           ['#DAAB37', '#3B8D8B', '#278D8B', '#C63D2B', '#4E6B8B', '#EAE0CB', '#E3AB38', '#7F9E6A'][
@@ -23,7 +24,11 @@ function model(n) {
           ],
         )
         g.scene.traverse((o) => {
-          if (o.isMesh) o.material.roughness = 0.87
+          if (o.isMesh) {
+            const mat = o.material
+            mat.roughness = o.name.startsWith('eye') ? 0.51 : 0.87
+            if (mat.normalMap) mat.normalScale.y = -Math.abs(mat.normalScale.y)
+          }
         })
         return g.scene
       }),
@@ -201,14 +206,15 @@ function clearCardTextures() {
       maps.delete(tag)
     }
 }
-function backs() {
+function backs(highlight = false) {
   return texture(
-    'back',
+    highlight ? 'lit-back' : 'back',
     (ctx) => {
-      ctx.fillStyle = '#4d2210'
+      ctx.fillStyle = highlight ? '#fffbdb' : '#4d2210'
       ctx.fillRect(0, 0, 256, 256)
       ctx.fillStyle = '#efb766'
-      ctx.fillRect(4, 4, 248, 248)
+      const edge = highlight ? 11 : 4
+      ctx.fillRect(edge, edge, 256 - edge * 2, 256 - edge * 2)
       ctx.strokeStyle = '#763716'
       ctx.lineWidth = 4
       ctx.strokeRect(13, 13, 230, 230)
@@ -228,7 +234,17 @@ function hingedCard(group, card, index, x, y, z, width, height) {
   front.renderOrder = back.renderOrder = -2
   freezeLocal(front)
   freezeLocal(back)
-  return { pivot, front, back, key: card.key, height, width, face: mat, name: card.name }
+  return {
+    pivot,
+    front,
+    back,
+    normalBack: back.material,
+    key: card.key,
+    height,
+    width,
+    face: mat,
+    name: card.name,
+  }
 }
 function rack(group, rows, cols, width, depth, rise, filled) {
   const wood = roomMap('wood')
@@ -408,6 +424,24 @@ async function room(scene) {
   prop(shell, 'Salon_SideTable', -2.34, -0.76, -1.42, 0, 1.27)
   lamp(-2.34, 0.07, -1.42)
   lamp(0.32, 0.352, 3)
+  // Contact shadows share one texture and batch. No live shadow maps.
+  for (const [x, z, w, d] of [
+    [-2.63, -2.76, 2.6, 1.3],
+    [-3.05, -0.4, 1.5, 3.7],
+    [-1.83, -2.18, 1, 1],
+    [2.86, -1.35, 1.2, 1],
+    [1.68, -2.74, 2.3, 1.4],
+    [3.13, 0.3, 1.2, 2.5],
+    [0.15, -2.91, 1.4, 1.4],
+    [0.92, 3.03, 2.8, 1.2],
+    [-1.86, 2.74, 1, 1],
+    [3.03, 2.26, 1.3, 1.3],
+    [-2.8, 1.78, 1.6, 1.5],
+    [2.31, 2.99, 1.2, 1.1],
+    [-2.34, -1.42, 1.2, 1.2],
+  ]) {
+    shadow(shell, x, -0.782, z, w, d)
+  }
   batch(shell)
   // Let the table and actors fill the depth buffer before shading the walls.
   shell.traverse((m) => {
@@ -446,7 +480,7 @@ async function room(scene) {
   return { desk, prop, arrow, deskLamp }
 }
 
-export function initStage(canvas, sendPose, speakers) {
+export function initStage(canvas, sendPose, speakers, notify) {
   const ctx = canvas.getContext('webgl2', {
     alpha: false,
     antialias: true,
@@ -488,8 +522,8 @@ export function initStage(canvas, sendPose, speakers) {
     lastPose = -Infinity
   function publishPose(time) {
     if (!me || me.kind === 'solo' || time - lastPose < 80) return
-    const yaw = zoom ? 0 : Math.round(turn * 1000) / 1000
-    const up = zoom ? 0.255 : Math.round(pitch * 1000) / 1000
+    const yaw = Math.round(clamp(wrap(turn), -1.2, 1.2) * 1000) / 1000
+    const up = Math.round(clamp(pitch, -0.36, 0.51) * 1000) / 1000
     if (sentYaw === yaw && sentPitch === up) return
     sentYaw = yaw
     sentPitch = up
@@ -518,12 +552,24 @@ export function initStage(canvas, sendPose, speakers) {
     ratio = 1,
     delays = 0,
     nextDraw = 0,
-    drag,
     shift = 0,
     tilt = 0,
     turn = 0,
     pitch = 0,
-    zoom = false
+    zoom = 1,
+    targetZoom = 1
+  const input = tableInput(canvas, {
+    center,
+    notify,
+    zoom(value) {
+      targetZoom = value
+    },
+    look(dx, dy, drag) {
+      const speed = (drag ? 1.38 : 1.65) / (h * zoom)
+      shift += dx * speed
+      tilt = clamp(tilt + dy * speed, -1.48, 1.14)
+    },
+  })
   const projected = new T.Vector3()
   const type = document.createElement('canvas').getContext('2d')
   type.font = '500 100px Mitr, sans-serif'
@@ -535,7 +581,7 @@ export function initStage(canvas, sendPose, speakers) {
     const readable =
       !me.guessing &&
       !me.event &&
-      (zoom || Math.abs(turn) < 0.46) &&
+      Math.abs(wrap(turn)) < 0.85 &&
       width >= 26 &&
       height >= 26 &&
       a.front &&
@@ -556,7 +602,7 @@ export function initStage(canvas, sendPose, speakers) {
     const fit = Math.floor((space - 3) / tile.em)
     const min = Math.max(10, Math.round(ideal * 0.77))
     const size = clamp(fit, min, ideal)
-    label.classList.toggle('single', height < (zoom ? 41 : 46) || size <= fit)
+    label.classList.toggle('single', height < (zoom > 1.05 ? 41 : 46) || size <= fit)
     Object.assign(label.style, {
       left: Math.round(a.x + (width - space) / 2 + inset) - x1 + 'px',
       bottom: y2 - Math.round((a.y + c.y) / 2 - 1) + 'px',
@@ -592,7 +638,9 @@ export function initStage(canvas, sendPose, speakers) {
   }
   function animateButtons(time, blend) {
     for (const b of buttons) {
-      const hover = b.el?.matches(':hover,:focus-visible')
+      const hover =
+        b.el?.matches('.aimed,:focus-visible') ||
+        (!input.aiming() && !coarse && b.el?.matches(':hover'))
       const pressed = b.el?.matches(':active') || time < b.pressed
       const active = !!b.el || mode === 'lobby'
       const goal = pressed ? 0.003 : hover ? 0.019 : 0.014
@@ -623,7 +671,7 @@ export function initStage(canvas, sendPose, speakers) {
     }
   }
   function placeControls() {
-    if (mode !== 'play') return
+    if (mode !== 'play' || me.guessing || me.event || me.dealAt != null) return
     dismissName()
     camera.updateMatrixWorld()
     for (const b of buttons) {
@@ -654,12 +702,17 @@ export function initStage(canvas, sendPose, speakers) {
         b = top(width / 2)
       const c = rectFor(pivot, width / 2, 0, 0),
         d = top(-width / 2)
-      const x1 = Math.min(a.x, b.x, c.x, d.x),
-        x2 = Math.max(a.x, b.x, c.x, d.x)
-      const y1 = Math.min(a.y, b.y, c.y, d.y),
-        y2 = Math.max(a.y, b.y, c.y, d.y)
+      const x1 = Math.floor(Math.min(a.x, b.x, c.x, d.x)),
+        x2 = Math.ceil(Math.max(a.x, b.x, c.x, d.x))
+      const y1 = Math.floor(Math.min(a.y, b.y, c.y, d.y)),
+        y2 = Math.ceil(Math.max(a.y, b.y, c.y, d.y))
+      // Avoid reflow for labels that are outside the lens (especially at 2.5x).
+      const visible =
+        a.front && b.front && c.front && d.front && x1 < w && x2 > 0 && y1 < h && y2 > 0
+      t.el.style.visibility = visible ? 'visible' : 'hidden'
+      t.underReticle = visible && x1 <= w / 2 && x2 >= w / 2 && y1 <= h / 2 && y2 >= h / 2
+      if (!visible) continue
       Object.assign(t.el.style, {
-        visibility: a.front && b.front && c.front && d.front ? 'visible' : 'hidden',
         left: x1 + 'px',
         top: y1 + 'px',
         width: x2 - x1 + 'px',
@@ -667,17 +720,149 @@ export function initStage(canvas, sendPose, speakers) {
       })
       placeName(t, a, b, c, d, x1, y1, y2)
     }
+    const edges = { left: [], right: [], top: [], bottom: [] }
+    const names = []
     for (const a of actors) {
       if (!a.label) continue
       const p = rectFor(a.holder, 0, 0.008, 0.1)
+      const head = rectFor(a.holder, 0, 0.2, 0.1)
       const size = Math.min(155, Math.max(66, (w / Math.max(people.length, 3)) * 0.89))
-      Object.assign(a.label.style, {
-        width: size + 'px',
-        left: clamp(p.x, size * 0.42, w - size * 0.42) + 'px',
-        top: p.y + 'px',
-        visibility: !p.front || p.x < 0 || p.x > w || p.y > h || p.y < 0 ? 'hidden' : 'visible',
+      const angle = wrap(
+        Math.atan2(a.holder.position.x, camera.position.z - a.holder.position.z) - turn,
+      )
+      let side = ''
+      if (!p.front || p.x < 0 || p.x > w) side = angle < 0 ? 'left' : 'right'
+      else if (p.y < h * 0.085 || head.y < 0) side = 'top'
+      else if (p.y > h * 0.95) side = 'bottom'
+      if (side) edges[side].push({ a, angle })
+      else {
+        const x = clamp(p.x, size * 0.5, w - size * 0.5)
+        names.push({ x, y: p.y, size })
+        if (a.label.dataset.edge) delete a.label.dataset.edge
+        Object.assign(a.label.style, {
+          width: size + 'px',
+          left: x + 'px',
+          top: p.y + 'px',
+        })
+      }
+    }
+    // Keep seat order stable, with the nearest off-screen neighbor first.
+    for (const [side, list] of Object.entries(edges)) {
+      const rail = side === 'left' || side === 'right'
+      const n = list.length
+      if (!n) continue
+      const span = Math.min(w * 0.85, n * 155)
+      const width = rail ? Math.min(154, w * 0.19) : span / n - 3
+      list.sort((a, b) => (rail ? Math.abs(a.angle) - Math.abs(b.angle) : a.angle - b.angle))
+      // Reserve the visible names along each side before packing off-screen seats.
+      const spacing = Math.min(64, (h * 0.6) / n)
+      const xRail = side === 'left' ? width / 2 + 6 : w - width / 2 - 6
+      let start = h * 0.44 - ((n - 1) * spacing) / 2
+      if (rail) {
+        const slots = names.filter(
+          (p) => Math.abs(p.x - xRail) < (p.size + width) / 2 + (coarse ? 46 : 4),
+        )
+        const offset = Math.min(56, Math.max(36, h * 0.078))
+        for (const p of slots) {
+          if (start - offset < p.y && start + (n - 1) * spacing + offset > p.y) {
+            const above = p.y - offset - (n - 1) * spacing
+            const below = p.y + offset
+            start =
+              above >= h * 0.155 &&
+              (below + (n - 1) * spacing > h * 0.81 ||
+                Math.abs(above - start) < Math.abs(below - start))
+                ? above
+                : below
+          }
+        }
+        start = clamp(start, h * 0.155, h * 0.81 - (n - 1) * spacing)
+      }
+      list.forEach(({ a }, i) => {
+        if (a.label.dataset.edge !== side) a.label.dataset.edge = side
+        const x = rail ? xRail : w / 2 + ((i - (n - 1) / 2) * span) / n
+        const y = rail ? start + i * spacing : h * (side === 'top' ? 0.243 : 0.76)
+        Object.assign(a.label.style, { width: width + 'px', left: x + 'px', top: y + 'px' })
       })
     }
+  }
+  const aimRay = new T.Raycaster()
+  const aimCenter = new T.Vector2()
+  const hits = []
+  function aimAtTable() {
+    if (mode !== 'play' || me.dealAt != null || me.event || me.guessing) return
+    aimRay.setFromCamera(aimCenter, camera)
+    let target,
+      name,
+      nearest = Infinity
+    // Only test the visible sides. Screen rectangles overlap on slanted rows.
+    for (const tile of tiles) {
+      if (!tile.el || !tile.pivot.visible) continue
+      // The standing card is inside its projected bounds. A folded or moving
+      // card can protrude, so always test that face against the ray.
+      if (!tile.underReticle && tile.pivot.rotation.x <= -0.064) continue
+      hits.length = 0
+      aimRay.intersectObject(tile.front.visible ? tile.front : tile.back, false, hits)
+      if (!hits.length || hits[0].distance >= nearest) continue
+      target = tile.el
+      name = tile.name
+      nearest = hits[0].distance
+    }
+    // Also let the reticle reopen the empty space left by a folded card.
+    if (!target) {
+      for (const t of tiles) {
+        if (!t.el?.classList.contains('down')) continue
+        const p = rectFor(
+          rackGroup,
+          t.slot.x,
+          t.slot.y + t.height * 0.5,
+          t.slot.z - t.height * 0.032,
+        )
+        if (!p.front) continue
+        const edge = rectFor(
+          rackGroup,
+          t.slot.x + t.width * 0.5,
+          t.slot.y + t.height,
+          t.slot.z - t.height * 0.065,
+        )
+        if (
+          Math.abs(p.x - w / 2) < Math.abs(p.x - edge.x) &&
+          Math.abs(p.y - h / 2) < Math.abs(p.y - edge.y)
+        ) {
+          target = t.el
+          name = t.name
+          break
+        }
+      }
+    }
+    for (const b of buttons) {
+      if (!b.el) continue
+      const p = rectFor(b.socket, 0, 0.033, 0)
+      if (!p.front) continue
+      const edge = rectFor(b.socket, 0.052, 0.033, 0)
+      if (Math.hypot(p.x - w / 2, p.y - h / 2) < Math.max(15, Math.abs(edge.x - p.x))) {
+        target = b.el
+        name = b.el.title
+      }
+    }
+    if (!target) {
+      for (const a of actors) {
+        if (!a.label || a.label.dataset.edge) continue
+        const p = rectFor(a.holder, 0, 0.14, 0.06)
+        const edge = rectFor(a.holder, 0, 0.375, 0.06)
+        if (p.front && Math.hypot(p.x - w / 2, p.y - h / 2) < Math.abs(p.y - edge.y)) {
+          target = a.label.querySelector('.their-card')
+          name = target?.textContent
+          break
+        }
+      }
+    }
+    for (const t of tiles) {
+      t.back.material =
+        target === t.el && t.el?.classList.contains('down')
+          ? paint(0xffffff, backs(true), true)
+          : t.normalBack
+    }
+    input.setTarget(target, name)
   }
   function positionCamera() {
     if (mode === 'home') {
@@ -690,27 +875,10 @@ export function initStage(canvas, sendPose, speakers) {
       camera.position.set(0, 0.685, 1.93)
       camera.fov = portrait ? 63 : 55 + clamp((1.7 - w / h) * 20, 0, 6)
       camera.rotation.set(-(portrait ? 0.295 : 0.27) - pitch, -turn, 0, 'YXZ')
-      if (zoom) {
-        camera.position.set(0, portrait ? 0.685 : 0.665, portrait ? 1.93 : 1.75)
-        // Fit the outer corners of the front row with room for the HUD.
-        camera.fov = portrait
-          ? 56
-          : Math.max(39, (360 / pi) * Math.atan((0.604 * rackWidth() * h) / w))
-        camera.rotation.set(portrait ? -0.415 : -0.485, 0, 0, 'YXZ')
-      }
+      camera.fov = (360 / pi) * Math.atan(Math.tan((camera.fov * pi) / 360) / zoom)
       const scale = portrait ? clamp((w / h) * 1.16, 0.53, 0.84) : 0.94
       controls3D.position.set(0, 0, portrait ? 1.232 : 1.143)
       controls3D.scale.setScalar(scale)
-      if (zoom) {
-        const s = portrait ? scale * 0.85 : 0.64
-        const angle = -camera.rotation.x + Math.atan(0.81 * Math.tan((camera.fov * pi) / 360))
-        controls3D.scale.setScalar(s)
-        controls3D.position.y = portrait ? 0 : 0.088
-        controls3D.position.z =
-          camera.position.z -
-          (camera.position.y - controls3D.position.y - 0.1 * s) / Math.tan(angle) -
-          0.041 * s
-      }
       controls3D.updateMatrixWorld(true)
     }
     camera.aspect = w / h
@@ -874,10 +1042,16 @@ export function initStage(canvas, sendPose, speakers) {
     placeControls()
     animateTable(performance.now(), 0.36)
     renderer.render(scene, camera)
+    aimAtTable()
     start()
   }
   const updateParticles = particles(scene, coarse)
-  let bubble, award, guessName, tileState, renderedTiles
+  let bubble,
+    award,
+    guessName,
+    tileState,
+    renderedTiles,
+    aimDirty = true
   function shot(cue, actor) {
     if (mode !== 'play') return
     light.intensity = 6.95 * (1 + (cue?.light || 0) * 0.72)
@@ -887,7 +1061,7 @@ export function initStage(canvas, sendPose, speakers) {
     const self = actor.player.id === me.me
     // The local player normally sits behind the lens. Cut to the other
     // side of the table while guessing, with the secret side facing away.
-    const cut = self && !motion.matches && (me.event ? cue.left > 0.46 : cue.age > 0.3)
+    const cut = self && !motion.matches && (me.event ? cue.focus > 0.04 : cue.age > 0.3)
     actor.holder.visible = !self || !!cut
     let weight = cue.focus
     if (cut) {
@@ -907,7 +1081,12 @@ export function initStage(canvas, sendPose, speakers) {
     camera.rotation.x +=
       (-Math.atan2(camera.position.y - aimHeight, d) - camera.rotation.x) * weight
     camera.fov += (targetFov - camera.fov) * weight
+    // A brief punch at the reveal and a damped return to the player's view.
+    if (!motion.matches && me.event)
+      camera.fov *=
+        1 - (cue.right ? 0.038 : 0.075) * Math.exp(-6 * cue.age) * Math.sin(22 * cue.age)
     camera.rotation.z = cue.shake
+    camera.rotation.y += 0.46 * cue.shake
     camera.position.y += cue.shake * 0.48
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
@@ -999,6 +1178,7 @@ export function initStage(canvas, sendPose, speakers) {
       if (!dealing) {
         const diff = card.dest - pivot.rotation.x
         if (Math.abs(diff) > 0.0005) {
+          aimDirty = true
           pivot.rotation.x += diff * Math.min(1, blend * 1.52)
           card.el?.classList.toggle('folding', pivot.rotation.x > 0.06)
         } else if (card.eyeZ === eyeZ && card.eyeY === eyeY) continue
@@ -1044,11 +1224,13 @@ export function initStage(canvas, sendPose, speakers) {
     frame = 0
     if (!current || document.hidden || !set || blocked()) return
     const dt = time - last
-    const moving = Math.abs(shift - turn) + Math.abs(tilt - pitch) > 0.0001
+    const moving =
+      Math.abs(shift - turn) + Math.abs(tilt - pitch) + Math.abs(targetZoom - zoom) > 0.0001
     // Pace against a deadline so 60 Hz displays do not lose every other
     // refresh. Keep the cap on 90/120/144 Hz screens and skip missed frames.
     const step = motion.matches && !moving ? 96 : 1000 / 60
     if (time >= nextDraw - 1 || (moving && dt >= step - 1)) {
+      input.tick(dt)
       nextDraw = nextDraw && time - nextDraw < step ? nextDraw + step : time + step
       if (moving && nextDraw > time + step) nextDraw = time + step
       // Sporadic slow frames (e.g. tab activation) should not permanently
@@ -1061,14 +1243,20 @@ export function initStage(canvas, sendPose, speakers) {
       }
       last = time
       const blend = motion.matches ? 1 : Math.min(1, dt / 104)
-      turn += (shift - turn) * blend
-      pitch += (tilt - pitch) * blend
+      const follow = motion.matches ? 1 : 1 - Math.exp(-dt / 35)
+      turn += (shift - turn) * follow
+      pitch += (tilt - pitch) * follow
+      zoom += (targetZoom - zoom) * (motion.matches ? 1 : 1 - Math.exp(-dt / 80))
       if (moving) positionCamera()
       publishPose(time)
       animateTable(time, blend)
       renderer.render(scene, camera)
       previewEmote(time)
       if (moving) placeControls()
+      if (moving || aimDirty) {
+        aimAtTable()
+        aimDirty = false
+      }
     }
     start()
   }
@@ -1076,10 +1264,11 @@ export function initStage(canvas, sendPose, speakers) {
     if (!frame && current && !document.hidden && !blocked()) frame = requestAnimationFrame(draw)
   }
   function center() {
-    zoom = false
+    zoom = targetZoom = 1
     turn = pitch = shift = tilt = 0
     positionCamera()
     placeControls()
+    aimDirty = true
   }
   const controls = {
     emote({ id, at, value }) {
@@ -1098,25 +1287,8 @@ export function initStage(canvas, sendPose, speakers) {
     resync() {
       sentYaw = sentPitch = undefined
     },
-    center,
-    focus() {
-      zoom = !zoom
-      positionCamera()
-      placeControls()
-    },
-    pan(dir) {
-      zoom = false
-      shift = clamp(shift + dir * 0.36, -1, 1)
-      positionCamera()
-    },
-    face(id) {
-      const a = actors.find((a) => a.player.id === id)
-      if (!a) return
-      zoom = false
-      shift = Math.atan2(a.holder.position.x, 1.93 - a.holder.position.z)
-      tilt = -0.13
-      positionCamera()
-    },
+    center: input.reset,
+    release: input.release,
     update(state) {
       me = state
       for (const a of actors) a.player = state.players.find((p) => p.id === a.player.id) ?? a.player
@@ -1136,34 +1308,24 @@ export function initStage(canvas, sendPose, speakers) {
   window.addEventListener('resize', requestLayout)
   upright.addEventListener('change', requestLayout)
   document.addEventListener('visibilitychange', start)
-  const valid = (ev) =>
-    current &&
-    me?.dealAt == null &&
-    !me?.guessing &&
-    !me?.event &&
-    !document.querySelector('dialog[open]') &&
-    !ev.target.closest('button:not(.tile),input,.paper,.question,.tools')
-  // A Workshop name can be 60 characters long. A long press to read it
-  // must not also flip a card or open a guess when the finger lifts.
-  let peek,
-    peekTimer,
-    preventClick = false
+  let peek, peekTimer
   function dismissName() {
     clearTimeout(peekTimer)
     peek?.remove()
     peek = null
   }
-  function readName(ev, delay, hold = false) {
-    const tile = ev.target.closest('.tile:not(.down)')
-    if (!tile || !valid(ev) || mode !== 'play') return
+  function readName(ev, delay) {
+    const tile = ev.target.closest('.tile')
+    if (!tile || mode !== 'play' || me.event || me.guessing) return
     dismissName()
     peekTimer = setTimeout(() => {
-      if (!tile.isConnected || tile.classList.contains('down') || !valid(ev)) return
-      if (hold) {
-        if (!drag) return
-        preventClick = true
-        drag = null
-      }
+      if (
+        !tile.isConnected ||
+        input.aiming() ||
+        input.dragging ||
+        document.querySelector('dialog[open]')
+      )
+        return
       const rect = tile.getBoundingClientRect()
       peek = document.createElement('div')
       peek.className = 'card-peek'
@@ -1182,7 +1344,7 @@ export function initStage(canvas, sendPose, speakers) {
     }, delay)
   }
   window.addEventListener('pointerover', (ev) => {
-    if (!drag && ev.pointerType === 'mouse') readName(ev, 190)
+    if (ev.pointerType === 'mouse' && !input.aiming()) readName(ev, 190)
   })
   window.addEventListener('pointerout', (ev) => {
     if (ev.pointerType === 'mouse' && ev.target.closest('.tile')) dismissName()
@@ -1190,65 +1352,10 @@ export function initStage(canvas, sendPose, speakers) {
   window.addEventListener('focusin', (ev) => {
     if (ev.target.matches('.tile:focus-visible')) readName(ev, 0)
   })
-  window.addEventListener('focusout', () => {
-    if (!drag) dismissName()
-  })
+  window.addEventListener('pointerdown', dismissName)
+  window.addEventListener('focusout', dismissName)
   window.addEventListener('blur', dismissName)
-  window.addEventListener('contextmenu', (ev) => {
-    if (ev.target.closest('.tile')) ev.preventDefault()
-  })
-  window.addEventListener('pointerdown', (ev) => {
-    dismissName()
-    if (!valid(ev) || ev.button > 2) return
-    preventClick = false
-    drag = { x: ev.clientX, y: ev.clientY, shift, tilt }
-    if (ev.pointerType !== 'mouse') readName(ev, 340, true)
-  })
-  window.addEventListener('pointermove', (ev) => {
-    if (!drag || !current) return
-    const dx = ev.clientX - drag.x,
-      dy = ev.clientY - drag.y
-    if (Math.abs(dx) + Math.abs(dy) < 6 && !preventClick) return
-    if (!preventClick) dismissName()
-    preventClick = true
-    zoom = false
-    shift = clamp(drag.shift - (dx / h) * 1.23, -1.12, 1.12)
-    tilt = clamp(drag.tilt - (dy / h) * 0.99, -0.36, 0.51)
-  })
-  window.addEventListener('pointerup', () => {
-    dismissName()
-    drag = null
-  })
-  window.addEventListener('pointercancel', () => {
-    dismissName()
-    drag = null
-    preventClick = false
-  })
-  window.addEventListener(
-    'click',
-    (ev) => {
-      if (preventClick && ev.detail && ev.target.closest('.tile')) {
-        preventClick = false
-        ev.preventDefault()
-        ev.stopPropagation()
-      }
-    },
-    true,
-  )
-  canvas.addEventListener('contextmenu', (ev) => ev.preventDefault())
-  document.addEventListener('keydown', (ev) => {
-    if (
-      !current ||
-      me?.dealAt != null ||
-      me?.guessing ||
-      me?.event ||
-      document.querySelector('dialog[open]')
-    )
-      return
-    if (ev.key === 'ArrowLeft') controls.pan(-1)
-    if (ev.key === 'ArrowRight') controls.pan(1)
-    if (ev.key === 'Home' || ev.key === 'ArrowDown') center()
-  })
+  document.addEventListener('pointerlockchange', dismissName)
   canvas.addEventListener('webglcontextlost', (ev) => {
     ev.preventDefault()
     document.body.classList.remove('immersive')
@@ -1260,9 +1367,12 @@ export function initStage(canvas, sendPose, speakers) {
   async function mount(el, state) {
     const serial = ++generation
     current = el
+    const cinematic = !!(state?.guessing || state?.event)
+    input.mount(cinematic ? null : el?.querySelector('.play:not(.opening)'), cinematic)
+    aimDirty = true
     if (!el) {
       document.body.classList.remove('immersive')
-      canvas.hidden = true
+      canvas.hidden = state?.phase !== 'results' && state?.phase !== 'final'
       return
     }
     const nextMode = state?.phase || 'home'
@@ -1299,7 +1409,7 @@ export function initStage(canvas, sendPose, speakers) {
       deck = nextDeck
       if (deal || mode === 'home' || me?.me !== state?.me) {
         shift = turn = pitch = tilt = 0
-        zoom = false
+        zoom = targetZoom = 1
       }
       group.forEach((p, i) => {
         const holder = add(cast, new T.Group())
@@ -1363,7 +1473,7 @@ export function initStage(canvas, sendPose, speakers) {
     }
     me = state
     if (state) offset = state.now - state.received
-    if (me?.event || me?.guessing || me?.dealAt != null) drag = null
+    dismissName()
     if (aim) {
       const player = state.players.find((p) => p.id === state.asker)
       spin = deal
@@ -1394,6 +1504,7 @@ export function initStage(canvas, sendPose, speakers) {
       // Turn and HUD changes only replace DOM nodes, not the GPU buffers.
       const elements = el.querySelectorAll('.tile')
       tiles.forEach((t, i) => {
+        t.back.material = t.normalBack
         t.el = elements[i]
         t.label = t.el?.querySelector('.card-name')
       })

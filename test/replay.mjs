@@ -36,13 +36,13 @@ const cards = ['Guitar', 'Mango', 'Ghost', 'Pizza', 'Penguin', 'Banana', 'Rocket
 const cuts = new Map([
   [1600, 'table'],
   [3600, 'ask'],
-  [4800, 'swell'],
-  [5560, 'win'],
-  [9200, 'question'],
-  [10720, 'tense'],
-  [11360, 'burst'],
-  [11720, 'miss'],
-  [13120, 'down'],
+  [6800, 'swell'],
+  [7560, 'win'],
+  [14640, 'question'],
+  [16720, 'tense'],
+  [17360, 'burst'],
+  [17720, 'miss'],
+  [19120, 'down'],
 ])
 const events = new Map([
   [480, () => send({ type: 'pose', id: room.players[4].id, yaw: 0.91, pitch: 0.05 })],
@@ -58,35 +58,35 @@ const events = new Map([
     },
   ],
   [
-    5000,
+    7000,
     (ms) => {
       room.tick(origin + ms)
       report(ms)
     },
   ],
   [
-    7360,
+    11600,
     (ms) => {
       room.tick(origin + ms)
       report(ms)
     },
   ],
   [
-    8000,
+    12000,
     (ms) => {
       room.guess(room.active, key('Corn'), origin + ms)
       report(ms)
     },
   ],
   [
-    11000,
+    17000,
     (ms) => {
       room.tick(origin + ms)
       report(ms)
     },
   ],
   [
-    13600,
+    22600,
     (ms) => {
       room.tick(origin + ms)
       report(ms)
@@ -144,14 +144,14 @@ try {
       [3640, 'drop'],
       [4600, 'sticker'],
       [6200, 'ready'],
-      [12240, 'personal-win'],
-      [19960, 'personal-miss'],
+      [14240, 'personal-win'],
+      [26200, 'personal-miss'],
     ])
-    for (let ms = 0; ms < 21120; ms += 40) {
-      if ([5520, 8000, 11000, 13360, 15760, 18760].includes(ms)) {
+    for (let ms = 0; ms < 27360; ms += 40) {
+      if ([5520, 8000, 13000, 17600, 20000, 25000].includes(ms)) {
         // Switch point of view for the next player to verify both private panels.
-        if (ms === 13360) viewer = 1
-        if (ms === 8000 || ms === 15760)
+        if (ms === 17600) viewer = 1
+        if (ms === 8000 || ms === 20000)
           room.guess(room.active, key(ms === 8000 ? 'Guitar' : 'Corn'), origin + ms)
         else room.tick(origin + ms)
         phase = ms
@@ -187,7 +187,7 @@ try {
     assert.equal(room.players[1].status, 'out')
     assert.deepEqual(errors, [])
   } else {
-    for (let ms = 0; ms < 14640; ms += 40) {
+    for (let ms = 0; ms < 23520; ms += 40) {
       if (events.has(ms)) {
         events.get(ms)(ms)
         if (ms >= 2000) {

@@ -51,8 +51,13 @@ export function moment(state, now, reduced) {
     squash: reduced ? 0 : squash,
     scale: reduced ? 1 : 1 + 0.55 * pressure ** 2 + rebound,
     cheer: !reduced && right ? Math.sin(8 * age) * Math.exp(-2.8 * age) : 0,
-    shake:
-      reduced || !result ? 0 : Math.sin(age * 49) * Math.exp(-8 * age) * (right ? 0.009 : 0.041),
+    shake: reduced
+      ? 0
+      : result
+        ? (Math.sin(age * 49) + 0.3 * Math.sin(age * 83)) *
+          Math.exp(-8 * age) *
+          (right ? 0.012 : 0.038)
+        : pressure ** 3 * (0.0038 * Math.sin(age * 42) + 0.002 * Math.sin(age * 68)),
     light: reduced || !result ? 0 : (right ? 0.7 : -0.8) * smooth(1 - age / (right ? 0.94 : 1.28)),
   }
 }

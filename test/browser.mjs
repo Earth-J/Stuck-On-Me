@@ -151,7 +151,7 @@ try {
     await b.waitForTimeout(1200)
     assert.ok(peerPoses.some((m) => m.yaw < -0.6 && m.pitch < -0.1))
     await b.screenshot({ path: '.check/peer-looking.png' })
-    await click(a, 'center')
+    await a.keyboard.press('Home')
     await b.waitForTimeout(450)
     assert.equal(peerPoses.at(-1).yaw, 0)
     assert.equal(peerPoses.at(-1).pitch, 0)
@@ -159,27 +159,79 @@ try {
   }
   if (!isWebKit) {
     if (await b.locator('body.immersive').count()) {
-      const card = b.locator('.tile').first()
-      const box = await card.boundingBox()
       const touch = await b.context().newCDPSession(b)
-      await touch.send('Input.dispatchTouchEvent', {
-        type: 'touchStart',
-        touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
-      })
-      await b.locator('.card-peek').waitFor()
+      const event = (type, y) =>
+        touch.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints: y == null ? [] : [{ x: y === 260 ? 120 : 99, y }],
+        })
+      await event('touchStart', 260)
+      await event('touchMove', 213)
+      await event('touchEnd')
+      await b.waitForTimeout(440)
+      const card = b.locator('.tile.aimed')
+      await card.waitFor()
       assert.equal(
-        await b.locator('.card-peek').textContent(),
+        await b.locator('.reticle span').textContent(),
         await card.locator('.card-name').textContent(),
       )
-      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-      await b.waitForTimeout(300)
-      assert.equal(await b.locator('.tile.down,.card-peek').count(), 0)
-      await touch.detach()
-      await card.tap()
+      await b.touchscreen.tap(744, 194)
       await b.waitForSelector('.tile.down')
-      await card.tap()
+      await b.waitForTimeout(430)
+      assert.equal(await b.locator('.tile.down').count(), 1)
+      await b.screenshot({ path: '.check/aim-touch.png' })
+      await b.touchscreen.tap(712, 248)
       await b.waitForSelector('.tile.down', { state: 'detached' })
-      console.log('PASS touch hold previews without flipping, subsequent taps still flip')
+      const slider = b.locator('.zoom-rail input')
+      const bounds = await slider.boundingBox()
+      await b.touchscreen.tap(bounds.x + bounds.width / 2, bounds.y + bounds.height * 0.25)
+      await b.waitForTimeout(240)
+      assert.ok(Number(await slider.inputValue()) > 1.5)
+      await slider.evaluate((el) => el.blur())
+      await b.keyboard.press('Home')
+      await touch.detach()
+      console.log('PASS touch swipe, reticle tooltip and right-hand tap')
+    }
+    if (await a.locator('body.immersive').count()) {
+      await a.bringToFront()
+      await a.mouse.click(260, 170)
+      await a.waitForSelector('body.free-look')
+      console.log('Native pointer lock', await a.evaluate(() => !!document.pointerLockElement))
+      await a.evaluate(() =>
+        window.dispatchEvent(
+          new MouseEvent('mousemove', {
+            movementX: 32,
+            movementY: 72,
+            bubbles: true,
+            clientX: 260,
+            clientY: 170,
+          }),
+        ),
+      )
+      await a.waitForTimeout(550)
+      const tile = a.locator('.tile.aimed')
+      await tile.waitFor()
+      assert.equal(
+        await a.locator('.reticle span').textContent(),
+        await tile.locator('.card-name').textContent(),
+      )
+      await a.screenshot({ path: '.check/aim-pc.png' })
+      await a.mouse.down()
+      await a.mouse.up()
+      await a.waitForSelector('.tile.down')
+      await a.waitForTimeout(390)
+      await a.mouse.down()
+      await a.mouse.up()
+      await a.waitForSelector('.tile.down', { state: 'detached' })
+      await a.mouse.down({ button: 'middle' })
+      await a.mouse.up({ button: 'middle' })
+      await a.waitForTimeout(500)
+      assert.equal(await a.locator('.zoom-rail input').inputValue(), '2')
+      await a.keyboard.press('KeyL')
+      await a.waitForSelector('body.free-look', { state: 'detached' })
+      await a.keyboard.press('Home')
+      await a.waitForTimeout(550)
+      console.log('PASS desktop free look, targeted flip, zoom and release')
     }
     await click(a, 'emotes')
     assert.equal(await a.locator('.gestures button').count(), 7)
@@ -237,9 +289,12 @@ try {
   }
   await a.waitForSelector('.results')
   await b.waitForSelector('.results')
+  await a.waitForTimeout(550)
+  await a.screenshot({ path: '.check/tally-pc.png' })
+  await b.screenshot({ path: '.check/tally-phone.png' })
   for (const p of [a, b])
     assert.deepEqual(await p.evaluate(() => window.shots), ['locked', 'hit', 'locked', 'miss'])
-  assert.equal(await a.locator('.rank .player').first().locator('b').last().innerText(), '100')
+  assert.equal(await a.locator('.rank .player').first().locator('b').last().innerText(), '7')
   console.log('PASS two players, Discord voice only, secret cards, reconnect, scoring')
   await b.close()
   await click(a, 'reset')
@@ -271,9 +326,11 @@ try {
       )
     }
     await verifyCards()
-    await click(a, 'focus')
+    await a.mouse.wheel(0, -95)
     await a.waitForTimeout(320)
     await a.screenshot({ path: '.check/zoom.png' })
+    await a.keyboard.press('Home')
+    await a.waitForTimeout(200)
     await verifyCards()
     const tile = a.locator('.tile').first()
     await tile.hover()
@@ -291,19 +348,31 @@ try {
     await a.waitForTimeout(430)
     await tile.click()
     await a.waitForSelector('.tile.down', { state: 'detached' })
-    await click(a, 'center')
+    await a.keyboard.press('Home')
+    const row = a.locator('.tile')
+    const sweep = async () => {
+      const from = await row.nth(0).boundingBox(),
+        to = await row.nth(2).boundingBox()
+      await a.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+      await a.mouse.down()
+      await a.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 })
+      await a.mouse.up()
+      await a.waitForTimeout(380)
+    }
+    await sweep()
+    assert.equal(await a.locator('.tile.down').count(), 3)
+    await sweep()
+    assert.equal(await a.locator('.tile.down').count(), 0)
     await a.mouse.move(180, 115)
     await a.mouse.down()
     await a.mouse.move(430, 148, { steps: 6 })
     await a.mouse.up()
     await a.waitForTimeout(380)
-    await click(a, 'seats')
-    await a.locator('.seat-link').first().click()
-    await a.waitForTimeout(480)
-    await click(a, 'center')
+    assert.ok((await a.locator('.opponent[data-edge]').count()) > 0)
+    await a.keyboard.press('Home')
     await a.waitForTimeout(240)
     await verifyCards()
-    console.log('PASS 24 board targets, zoom, hinge, pan, look at seat and re-center')
+    console.log('PASS 24 board targets, zoom, hinge, pan, off-screen labels and re-center')
   }
   await click(a, 'ask')
   await a.locator('.prompts button').first().click()
@@ -349,7 +418,9 @@ try {
   await click(frame, 'workshop')
   await frame.locator('.ws-card').first().waitFor()
   await frame.locator('[data-w="steam"]').click()
-  await host.waitForFunction(() => window.link === 'https://steamcommunity.com/app/5589670/workshop/')
+  await host.waitForFunction(
+    () => window.link === 'https://steamcommunity.com/app/5589670/workshop/',
+  )
   await click(frame, 'close')
   console.log('PASS Workshop within the Discord iframe and SDK openExternalLink')
   assert.deepEqual(await host.evaluate(() => window.scope), ['identify', 'rpc.voice.read'])
@@ -387,6 +458,24 @@ try {
     await host.waitForTimeout(520)
     await host.locator('iframe').screenshot({ path: '.check/voice-off.png' })
     console.log('PASS Discord speaking subscription, channel filter, start and stop')
+    // A sandboxed Activity host can deny Pointer Lock. The fallback still
+    // needs to track movement and release before a menu is clicked.
+    await frame.locator('.play:not(.opening)').waitFor({ state: 'attached' })
+    await frame.locator('.room-canvas').evaluate((canvas) => {
+      canvas.requestPointerLock = () => Promise.reject(new DOMException('Denied', 'SecurityError'))
+    })
+    await frame.locator('body').press('KeyL')
+    await frame.locator('body.free-look').waitFor()
+    await frame.locator('body').evaluate(() => {
+      window.dispatchEvent(
+        new MouseEvent('mousemove', { movementX: 550, clientX: 500, clientY: 200 }),
+      )
+    })
+    await frame.locator('.opponent[data-edge]').first().waitFor()
+    await frame.locator('body').press('Escape')
+    await frame.locator('body.free-look').waitFor({ state: 'detached' })
+    await frame.locator('body').press('Home')
+    console.log('PASS blocked Pointer Lock in an Activity iframe')
   }
   await click(frame, 'reset')
   await click(frame, 'resetYes')
@@ -402,7 +491,7 @@ try {
   await host.locator('iframe').screenshot({ path: '.check/lobby.png' })
   await click(frame, 'start')
   await frame.locator('[data-do="guess"]').waitFor()
-  assert.equal(await frame.locator('[data-do="ask"],.vote,input').count(), 0)
+  assert.equal(await frame.locator('[data-do="ask"],.vote,input:not([type=range])').count(), 0)
   await frame.getByText('ถามเพื่อนในห้องเสียง Discord', { exact: true }).waitFor()
   await host.waitForTimeout(1400)
   await host.locator('iframe').screenshot({ path: '.check/discord.png' })

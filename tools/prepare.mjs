@@ -8,6 +8,7 @@ import {
   existsSync,
 } from 'node:fs'
 import { createHash } from 'node:crypto'
+import { shade } from './shade.mjs'
 import sharp from 'sharp'
 import { NodeIO, Document } from '@gltf-transform/core'
 import {
@@ -27,7 +28,7 @@ const loose = '../Assets_Loose/StuckOnMe/Content'
 const json = (file) => JSON.parse(readFileSync(file, 'utf8'))
 const lang = json(loose + '/Lang/th.json')
 for (const folder of ['cards', 'friends', 'sfx']) mkdirSync('public/' + folder, { recursive: true })
-mkdirSync('public/room', {recursive:true})
+mkdirSync('public/room', { recursive: true })
 await import('./foil.mjs')
 const packs = [],
   cards = {},
@@ -122,6 +123,17 @@ for (let n = 1; n <= 8; n++) {
       .setMetallicFactor(0)
       .setRoughnessFactor(1)
   }
+  const relief = doc
+    .createTexture()
+    .setImage(
+      await sharp(base + 'T_Puppet_' + code + '_N.png')
+        .resize(512)
+        .removeAlpha()
+        .png({ palette: true, colours: 128, dither: 0 })
+        .toBuffer(),
+    )
+    .setMimeType('image/png')
+  materials[''].setNormalTexture(relief).setNormalScale(0.72)
   // The puppet uses rigid parts, not a skinned animation. Shoulder and elbow
   // offsets in metres match the same vertices on the assembled U mesh.
   const parts = {
@@ -167,6 +179,7 @@ for (let n = 1; n <= 8; n++) {
     prune(),
     unpartition(),
   )
+  shade(doc)
   await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' }))
   const bytes = await io.writeBinary(doc)
   writeFileSync('public/friends/' + n + '.glb', bytes)

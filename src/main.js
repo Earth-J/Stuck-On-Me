@@ -5,6 +5,7 @@ import '@fontsource/mitr/latin-500.css'
 import '@fontsource/mitr/latin-600.css'
 import './style.css'
 import './room.css'
+import './table.css'
 import { embedded, identify, connect, invite, speakers } from './connection.js'
 import {
   home,
@@ -140,7 +141,7 @@ canvas.className = 'room-canvas'
 canvas.setAttribute('aria-hidden', 'true')
 const stage = import('./stage.js')
   .then((mod) =>
-    mod.initStage(canvas, (yaw, pitch) => send({ type: 'pose', yaw, pitch }), speakers),
+    mod.initStage(canvas, (yaw, pitch) => send({ type: 'pose', yaw, pitch }), speakers, toast),
   )
   .catch((err) => {
     console.warn('3D fallback', err)
@@ -164,6 +165,15 @@ function render() {
         : mode === 'play'
           ? play(s, sound, selecting)
           : results(s, sound)
+  const thinking = $('.locked .guess-bubble')
+  if (thinking) {
+    const spoken = thinking.querySelector('.spoken-guess')
+    spoken.classList.toggle('long', spoken.textContent.length > 18)
+    const show = () => thinking.classList.add('show-word')
+    const wait = 2000 - (s.now - s.guessing.at + performance.now() - s.received)
+    if (wait <= 0) show()
+    else setTimeout(show, wait)
+  }
   const banner = $('.my-turn')
   if (banner) {
     const remaining =
@@ -270,9 +280,9 @@ function message(msg) {
       effect('roll', age / 1000)
       tensionTimer = setTimeout(
         () => {
-          if (state?.guessing) effect('tension', Math.max(0, age - 600) / 1000, 0.31)
+          if (state?.guessing) effect('tension', Math.max(0, age - 2600) / 1000, 0.31)
         },
-        Math.max(0, 600 - age),
+        Math.max(0, 2600 - age),
       )
     } else if (state.event) {
       const age = Math.max(0, (state.now - state.event.at) / 1000)
@@ -367,7 +377,12 @@ function pick(key) {
   if (selecting) {
     const card = state.deck.find((c) => c.key === key)
     if (state.hidden.includes(key)) return
-    confirm('นี่คือการ์ดของคุณ?', art(key) + '<b>' + e(card.name) + '</b>', 'submit:' + key, 'ยืนยันทาย')
+    confirm(
+      'นี่คือการ์ดของคุณ?',
+      art(key) + '<b>' + e(card.name) + '</b>',
+      'submit:' + key,
+      'ยืนยันทาย · +' + state.stake + ' แต้ม',
+    )
   } else {
     effect(state.hidden.includes(key) ? 'raise' : 'flip')
     send({ type: 'hide', key, value: !state.hidden.includes(key), turn: state.turn, compact: true })
@@ -404,15 +419,6 @@ document.addEventListener('click', async (ev) => {
     case 'close':
       close()
       break
-    case 'center':
-      ;(await stage)?.center()
-      break
-    case 'viewleft':
-      ;(await stage)?.pan(-1)
-      break
-    case 'viewright':
-      ;(await stage)?.pan(1)
-      break
     case 'setup':
       document.body.classList.toggle('configure')
       break
@@ -427,37 +433,6 @@ document.addEventListener('click', async (ev) => {
     case 'gesture':
       close()
       doAction('emote', Number(key))
-      break
-    case 'seats':
-      dialog(
-        'มองรอบโต๊ะ',
-        '<div class="prompts">' +
-          state.players
-            .filter((p) => p.id !== state.me)
-            .map((p) =>
-              act(
-                'face:' + p.id,
-                face(p.look) +
-                  '<span>' +
-                  e(p.name) +
-                  '</span>' +
-                  art(p.card) +
-                  '<b>' +
-                  e(state.deck.find((c) => c.key === p.card)?.name) +
-                  '</b>',
-                'seat-link',
-              ),
-            )
-            .join('') +
-          '</div>',
-      )
-      break
-    case 'face':
-      close()
-      ;(await stage)?.face(key)
-      break
-    case 'focus':
-      ;(await stage)?.focus()
       break
     case 'how':
       dialog('วิธีเล่น', how())
@@ -577,7 +552,6 @@ document.addEventListener('click', async (ev) => {
     case 'guess':
     case 'cancelGuess':
       selecting = cmd === 'guess'
-      ;(await stage)?.center()
       render()
       break
     case 'submit':

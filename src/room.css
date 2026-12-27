@@ -227,7 +227,7 @@ body:not(.immersive) .room-canvas {
 }
 .immersive .tile:focus-visible,
 .immersive.selecting .tile:not(.down),
-.immersive .tile:hover:not(:disabled) {
+.immersive:not(.free-look, .touch-look) .tile:hover:not(:disabled) {
   outline: 2px solid #ffdc71;
   outline-offset: 0;
   background: #ffcd581b;
@@ -707,16 +707,6 @@ body:not(.immersive) .room-canvas {
   }
 }
 
-.seat-link .face,
-.seat-link .art {
-  width: 42px;
-}
-.seat-link span {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .immersive .look-controls {
   gap: 5px;
 }
@@ -777,12 +767,6 @@ body:not(.immersive) .room-canvas {
   .immersive .look-controls .round {
     width: 34px;
     min-height: 34px;
-  }
-}
-@media (max-width: 420px), (max-width: 780px) and (min-aspect-ratio: 1.02) {
-  .immersive .look-controls [data-do='viewleft'],
-  .immersive .look-controls [data-do='viewright'] {
-    display: none;
   }
 }
 @media (max-height: 440px) and (min-aspect-ratio: 1.02) {
@@ -1308,7 +1292,6 @@ body:not(.immersive) .guess-bubble {
 }
 
 #toast,
-.seat-link,
 .deck-btn,
 .looks button,
 .rank .player,

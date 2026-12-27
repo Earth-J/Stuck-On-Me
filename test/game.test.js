@@ -1,6 +1,6 @@
 import test from 'node:test'
 import { gaze, moment, slump, stuffingTime } from '../src/motion.js'
-import { play } from '../src/ui.js'
+import { play, results } from '../src/ui.js'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { gesture } from '../src/puppet.js'
@@ -16,7 +16,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { Room, menu } from '../server/game.js'
+import { Room, menu, pointsFor } from '../server/game.js'
 import catalog from '../server/catalog.json' with { type: 'json' }
 import { seatAngle, wrap, headPose, lookAtSeat } from '../src/seating.js'
 
@@ -242,11 +242,11 @@ test('Wrong guess uses exactly one life, scoring, results and rematch', () => {
   move(host, 'option', 1, 'rounds')
   move(host, 'start')
   move(host, 'guess', null, guest.card)
-  assert.equal(room.deadline, 8000)
+  assert.equal(room.deadline, 10000)
   assert.equal(room.view(host).players[0].card, null)
   assert.equal(move(host, 'pass'), false)
   assert.equal(move(host, 'guess', null, host.card), false)
-  assert.equal(room.tick(7999), false)
+  assert.equal(room.tick(9999), false)
   assert.equal(host.lives, 3)
   room.tick(room.deadline)
   assert.equal(room.event.correct, false)
@@ -259,13 +259,13 @@ test('Wrong guess uses exactly one life, scoring, results and rematch', () => {
   room.tick(room.deadline)
   assert.equal(room.event.correct, true)
   room.tick(room.deadline)
-  assert.equal(guest.score, 100)
+  assert.equal(guest.score, 7)
   assert.equal(move(host, 'guess', null, guest.card), false)
   move(host, 'guess', null, host.card)
   room.tick(room.deadline)
   assert.equal(room.phase, 'play')
   room.tick(room.deadline)
-  assert.equal(host.score, 85)
+  assert.equal(host.score, 5)
   assert.equal(room.phase, 'final')
   assert.equal(room.view(host).players[0].card, host.card)
   assert.ok(move(host, 'again'))
@@ -289,7 +289,8 @@ test('Solo practice has solvable questions, bot turns and three rounds', () => {
         const q = r.view(me).prompts[0]
         const guess = r.possible(me)
         assert.ok(guess.includes(me.card))
-        if (guess.length === 1) r.action(me, { type: 'guess', key: guess[0], turn: r.turn })
+        if (r.lastChance || guess.length === 1)
+          r.action(me, { type: 'guess', key: r.lastChance ? me.card : guess[0], turn: r.turn })
         else {
           assert.ok(q)
           r.action(me, { type: 'ask', value: q.id, turn: r.turn })
@@ -311,4 +312,184 @@ test('Disconnected seats expire and transfer host without blocking play', () => 
   room.tick(51000)
   assert.equal(room.players.length, 1)
   assert.equal(room.phase, 'lobby')
+})
+
+test('Finish order counts correct guesses only and applies the quick bonus through six passes', () => {
+  for (const [questions, expected] of [
+    [0, [7, 5, 4, 4]],
+    [6, [7, 5, 4, 4]],
+    [7, [5, 3, 2, 2]],
+  ]) {
+    assert.deepEqual(
+      [1, 2, 3, 8].map((place) => pointsFor(place, questions)),
+      expected,
+    )
+  }
+  const { room, host, guest, move } = setup()
+  room.add({ name: 'C', look: 3 })
+  room.add({ name: 'D', look: 4 })
+  room.add({ name: 'E', look: 5 })
+  move(host, 'start')
+  for (let i = 0; i < 30; i++) assert.ok(move(room.active, 'pass'))
+  assert.equal(room.view(host).stake, 7)
+  assert.equal(move(host, 'hide', true, guest.card), 'private')
+  assert.equal(host.questions, 6)
+  assert.ok(move(host, 'pass'))
+  assert.equal(room.view(host).stake, 5)
+  let now = 5001
+  function answer(correct, score, hold) {
+    const p = room.active
+    const key = correct ? p.card : room.deck.find((k) => k !== p.card)
+    assert.ok(room.action(p, { type: 'guess', key, turn: room.turn }, now))
+    assert.equal(room.deadline, now + 5000)
+    assert.equal(room.tick(room.deadline - 1), false)
+    assert.equal(p.score, 0)
+    assert.equal(room.view(p).players.find((q) => q.id === p.id).card, null)
+    now = room.deadline
+    room.tick(now)
+    assert.equal(p.gained, score)
+    assert.equal(room.deadline, now + hold)
+    assert.equal(room.tick(now + 1), false)
+    now = room.deadline
+    room.tick(now)
+    assert.equal(p.score, score)
+  }
+  answer(false, 0, 5600)
+  answer(true, 7, 4600)
+  answer(true, 5, 4600)
+  answer(true, 4, 4600)
+  assert.equal(room.lastChance, true)
+  answer(true, 2, 4600)
+  assert.equal(room.phase, 'results')
+  const board = room.view(host)
+  assert.deepEqual(
+    board.players.map((p) => p.finish),
+    [4, null, 1, 2, 3],
+  )
+  assert.deepEqual(
+    board.players.map((p) => p.questions),
+    [7, 6, 6, 6, 6],
+  )
+  assert.equal(board.players[1].lastGuess, guest.tried[0])
+  assert.match(results(board, false), /C ชนะรอบนี้/)
+  assert.match(results(board, false), /ทายเร็วที่สุด · C/)
+  assert.equal(room.action(guest, { type: 'next' }, now), false)
+  assert.equal(room.action(host, { type: 'next' }, now), true)
+  assert.equal(room.active, guest)
+  assert.deepEqual(
+    room.players.map((p) => p.score),
+    [2, 0, 7, 5, 4],
+  )
+  assert.ok(
+    room.players.every(
+      (p) => !p.questions && !p.gained && !p.finish && !p.hidden.size && !p.tried.length,
+    ),
+  )
+  room.reset()
+  assert.ok(
+    room.players.every((p) => !p.score && !p.questions && !p.gained && !p.finish && !p.lives),
+  )
+})
+test('Last chance ends on timeout, pass or a single missed guess despite spare lives', () => {
+  for (const action of ['timeout', 'pass', 'wrong']) {
+    const { room, host, guest, move } = setup()
+    move(host, 'option', 3, 'lives')
+    move(host, 'option', 1, 'rounds')
+    move(host, 'start')
+    room.tick(room.deadline)
+    assert.equal(host.questions, 1)
+    assert.equal(room.active, guest)
+    assert.ok(move(guest, 'guess', null, guest.card))
+    room.tick(room.deadline)
+    room.tick(room.deadline)
+    assert.equal(room.lastChance, true)
+    const deadline = room.deadline
+    if (action === 'timeout') {
+      assert.equal(
+        room.action(host, { type: 'guess', key: host.card, turn: room.turn }, deadline),
+        false,
+      )
+      room.tick(deadline)
+    } else if (action === 'pass') assert.ok(move(host, 'pass'))
+    else {
+      assert.ok(move(host, 'guess', null, guest.card))
+      room.tick(room.deadline)
+      assert.equal(host.lives, 2)
+      assert.equal(room.deadline - room.event.at, 4000)
+      room.tick(room.deadline)
+    }
+    assert.equal(room.phase, 'final')
+    assert.equal(host.questions, action === 'wrong' ? 1 : 2)
+    assert.equal(host.score, 0)
+    assert.equal(guest.score, 7)
+    assert.match(results(room.view(host), false), /B ชนะเกมนี้/)
+  }
+})
+test('Last chance is recalculated on departure and an abandoned lock cannot credit another player', () => {
+  const { room, host, guest, move } = setup()
+  const third = room.add({ name: 'C', look: 8 })
+  move(host, 'start')
+  move(host, 'guess', null, host.card)
+  room.disconnect(host, true, 5001)
+  assert.equal(room.host, guest.id)
+  assert.equal(room.active, guest)
+  assert.equal(room.guessing, null)
+  assert.equal(room.played, 0)
+  move(guest, 'guess', null, guest.card)
+  room.tick(room.deadline)
+  room.tick(room.deadline)
+  assert.equal(guest.score, 7)
+  assert.equal(room.active, third)
+  assert.equal(room.lastChance, true)
+})
+
+test('Two to eight players can finish a full match at every board size and round count', () => {
+  for (let count = 2; count <= 8; count++) {
+    for (const rounds of [1, 3, 5]) {
+      for (const size of [12, 18, 24]) {
+        const { room, host, move } = setup()
+        while (room.players.length < count)
+          room.add({ name: 'Player' + room.players.length, look: 1 })
+        move(host, 'option', rounds, 'rounds')
+        move(host, 'option', size, 'size')
+        let now = 0
+        const totals = new Array(count).fill(0)
+        for (let round = 0; round < rounds; round++) {
+          assert.ok(room.action(host, { type: round ? 'next' : 'start' }, now))
+          now += 5500
+          room.tick(now)
+          assert.equal(room.deck.length, size)
+          assert.equal(new Set(room.players.map((p) => p.card)).size, count)
+          for (let rank = 0; rank < count; rank++) {
+            const p = room.active
+            assert.equal(p.seat, (round + rank) % count)
+            assert.equal(room.lastChance, rank === count - 1)
+            assert.equal(room.view(p).players[p.seat].card, null)
+            const turn = room.turn
+            assert.ok(room.action(p, { type: 'guess', key: p.card, turn }, now))
+            assert.equal(room.action(p, { type: 'pass', turn }, now), false)
+            now = room.deadline
+            room.tick(now)
+            totals[p.seat] += rank === 0 ? 7 : rank === 1 ? 5 : 4
+            assert.equal(p.score, totals[p.seat])
+            now = room.deadline
+            room.tick(now)
+          }
+          assert.equal(room.phase, round + 1 === rounds ? 'final' : 'results')
+          const snapshot = room.view(host)
+          assert.deepEqual(
+            snapshot.players.map((p) => p.score),
+            totals,
+          )
+          assert.ok(snapshot.players.every((p) => p.card && p.gained && p.status === 'won'))
+          const html = results(snapshot, false)
+          const best = Math.max(...totals)
+          const crowns = room.phase === 'results' ? 1 : totals.filter((n) => n === best).length
+          assert.equal(html.split('player champion').length - 1, crowns)
+        }
+        assert.ok(room.action(host, { type: 'again' }, now))
+        assert.ok(room.players.every((p) => p.score === 0 && p.finish === null))
+      }
+    }
+  }
 })

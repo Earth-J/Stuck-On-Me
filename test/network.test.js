@@ -171,7 +171,7 @@ test('WebSocket play, reconnection and Discord separation', { timeout: 26000 }, 
     assert.equal(state.event, null)
     assert.equal(state.players[0].score, 0)
   }
-  assert.equal((await b.next()).state.players[0].score, 100)
+  assert.equal((await b.next()).state.players[0].score, 7)
   await a.next()
   assert.equal((await b.next()).state.asker, sb.me)
   await a.next()
