@@ -166,12 +166,14 @@ function cardMap(key, name, num = 0) {
   img.onload = () => {
     if (maps.get(tag) !== t) return
     bg()
-    ctx.drawImage(img, 19, 18, 218, 218)
+    // The near rack is viewed from above, so its faces are foreshortened.
+    if (num) ctx.drawImage(img, 52, 10, 152, 207)
+    else ctx.drawImage(img, 19, 18, 218, 218)
     ctx.fillStyle = '#321509'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.font = '500 37px Mitr, sans-serif'
-    ctx.fillText(name, 128, 275, 225)
+    ctx.fillText(name, 128, num ? 271 : 275, num ? 188 : 225)
     if (num) {
       ctx.fillStyle = '#653622'
       ctx.beginPath()
@@ -226,7 +228,7 @@ function hingedCard(group, card, index, x, y, z, width, height) {
   front.renderOrder = back.renderOrder = -2
   freezeLocal(front)
   freezeLocal(back)
-  return { pivot, front, back, key: card.key, height, width, face: mat }
+  return { pivot, front, back, key: card.key, height, width, face: mat, name: card.name }
 }
 function rack(group, rows, cols, width, depth, rise, filled) {
   const wood = roomMap('wood')
@@ -523,6 +525,47 @@ export function initStage(canvas, sendPose, speakers) {
     pitch = 0,
     zoom = false
   const projected = new T.Vector3()
+  const type = document.createElement('canvas').getContext('2d')
+  type.font = '500 100px Mitr, sans-serif'
+  // Keep the live caption in screen pixels. Its anchor is the lower edge of
+  // the projected card, not the centre of the (larger) tap rectangle.
+  function placeName(tile, a, b, c, d, x1, y1, y2) {
+    const width = c.x - a.x
+    const height = y2 - y1
+    const readable =
+      !me.guessing &&
+      !me.event &&
+      (zoom || Math.abs(turn) < 0.46) &&
+      width >= 26 &&
+      height >= 26 &&
+      a.front &&
+      c.front &&
+      x1 < w &&
+      c.x > 0 &&
+      y1 < h &&
+      y2 > 0
+    tile.el.classList.toggle('captioned', readable)
+    if (!readable) return
+    const label = tile.label
+    tile.el.classList.toggle('folding', tile.pivot.rotation.x > 0.06)
+    // Follow the taper of the cards at the sides, especially when zoomed in.
+    const inset = (b.x + d.x - a.x - c.x) * 0.09
+    const space = Math.round(width - Math.abs(inset)) - 2
+    tile.em ??= type.measureText(tile.name).width / 100
+    const ideal = clamp(Math.round(Math.min(height * 0.22, width * 0.218)), 11, 22)
+    const fit = Math.floor((space - 3) / tile.em)
+    const min = Math.max(10, Math.round(ideal * 0.77))
+    const size = clamp(fit, min, ideal)
+    label.classList.toggle('single', height < (zoom ? 41 : 46) || size <= fit)
+    Object.assign(label.style, {
+      left: Math.round(a.x + (width - space) / 2 + inset) - x1 + 'px',
+      bottom: y2 - Math.round((a.y + c.y) / 2 - 1) + 'px',
+      width: space + 'px',
+      minHeight: Math.round(height * 0.27) + 'px',
+      fontSize: size + 'px',
+      rotate: Math.atan2(c.y - a.y, width) + 'rad',
+    })
+  }
   function buildControls() {
     const stand = set.prop(controls3D, 'Table_ButtonStand', 0, -0.01, 0, pi / 2, 1.04)
     stand.traverse((o) => {
@@ -581,6 +624,7 @@ export function initStage(canvas, sendPose, speakers) {
   }
   function placeControls() {
     if (mode !== 'play') return
+    dismissName()
     camera.updateMatrixWorld()
     for (const b of buttons) {
       if (!b.el) continue
@@ -621,6 +665,7 @@ export function initStage(canvas, sendPose, speakers) {
         width: x2 - x1 + 'px',
         height: Math.max(15, y2 - y1) + 'px',
       })
+      placeName(t, a, b, c, d, x1, y1, y2)
     }
     for (const a of actors) {
       if (!a.label) continue
@@ -646,20 +691,25 @@ export function initStage(canvas, sendPose, speakers) {
       camera.fov = portrait ? 63 : 55 + clamp((1.7 - w / h) * 20, 0, 6)
       camera.rotation.set(-(portrait ? 0.295 : 0.27) - pitch, -turn, 0, 'YXZ')
       if (zoom) {
-        const distance = portrait ? 1.74 : 1.49
-        camera.position.set(0, 0.57, distance)
-        camera.fov = portrait ? 57 : Math.max(43, 59 - (w / h - 1) * 20)
-        camera.rotation.set(portrait ? -0.435 : -0.53, 0, 0, 'YXZ')
+        camera.position.set(0, portrait ? 0.685 : 0.665, portrait ? 1.93 : 1.75)
+        // Fit the outer corners of the front row with room for the HUD.
+        camera.fov = portrait
+          ? 56
+          : Math.max(39, (360 / pi) * Math.atan((0.604 * rackWidth() * h) / w))
+        camera.rotation.set(portrait ? -0.415 : -0.485, 0, 0, 'YXZ')
       }
       const scale = portrait ? clamp((w / h) * 1.16, 0.53, 0.84) : 0.94
       controls3D.position.set(0, 0, portrait ? 1.232 : 1.143)
       controls3D.scale.setScalar(scale)
       if (zoom) {
         const s = portrait ? scale * 0.85 : 0.64
-        const angle = -camera.rotation.x + Math.atan(0.825 * Math.tan((camera.fov * pi) / 360))
+        const angle = -camera.rotation.x + Math.atan(0.81 * Math.tan((camera.fov * pi) / 360))
         controls3D.scale.setScalar(s)
+        controls3D.position.y = portrait ? 0 : 0.088
         controls3D.position.z =
-          camera.position.z - (camera.position.y - 0.1 * s) / Math.tan(angle) - 0.041 * s
+          camera.position.z -
+          (camera.position.y - controls3D.position.y - 0.1 * s) / Math.tan(angle) -
+          0.041 * s
       }
       controls3D.updateMatrixWorld(true)
     }
@@ -674,6 +724,9 @@ export function initStage(canvas, sendPose, speakers) {
     const pw = Math.round(w * dpr),
       ph = Math.round(h * dpr)
     if (canvas.width !== pw || canvas.height !== ph) renderer.setSize(pw, ph, false)
+  }
+  function rackWidth() {
+    return portrait ? Math.min(0.88, (1.07 * w) / h) : Math.min(1.3, (0.79 * w) / h)
   }
   function layout() {
     if (!set || !current || blocked()) return
@@ -725,7 +778,18 @@ export function initStage(canvas, sendPose, speakers) {
           -angle,
           1.23,
         )
-        const rail = add(rails, new T.Group(), Math.sin(angle) * 0.94, 0, -Math.cos(angle) * 0.94)
+        // Keep the inside corner of each adjacent stand outside the widest
+        // local rack. Chairs and head directions still use their seat angles.
+        const railX = Math.sin(angle) * 0.94
+        const clearance = 0.68 + 0.32 * Math.abs(Math.cos(angle))
+        const adjacent = Math.cos(angle) < -0.4 && Math.abs(railX) > 0.1
+        const rail = add(
+          rails,
+          new T.Group(),
+          adjacent ? Math.sign(railX) * Math.max(Math.abs(railX), clearance) : railX,
+          0,
+          -Math.cos(angle) * 0.94,
+        )
         rail.rotation.y = pi - angle
         opponentRack(
           rail,
@@ -750,6 +814,8 @@ export function initStage(canvas, sendPose, speakers) {
         for (let n = 0; n < count; n++) {
           const angle = seatAngle(n + 0.5, viewer, count)
           const mug = add(rails, new T.Group(), 1.25 * Math.sin(angle), 0, -1.25 * Math.cos(angle))
+          if (mug.position.z > 1 && Math.abs(mug.position.x) < 0.74)
+            mug.position.x = Math.sign(mug.position.x) * 0.74
           mug.rotation.y = -angle
           set.prop(mug, 'Drink_Coaster', 0, 0.004, 0, 0, 1.1)
           set.prop(mug, n % 2 ? 'Drink_Teacup' : 'Drink_Mug', 0, 0.012, 0, pi / 2, 1.27)
@@ -758,10 +824,10 @@ export function initStage(canvas, sendPose, speakers) {
       const n = deck.length || me.config.size
       let cols = portrait ? (n === 12 ? 4 : n === 18 ? 5 : 6) : n === 24 ? 8 : 6
       const rows = Math.ceil(n / cols)
-      const fullWidth = portrait ? Math.min(0.81, (1.1 * w) / h) : Math.min(0.89, (0.72 * w) / h)
+      const fullWidth = rackWidth()
       const step = fullWidth / cols
       const depth = rows === 2 ? 0.185 : 0.48 / rows
-      const rise = rows === 2 ? 0.066 : 0.146 / rows
+      const rise = rows === 2 ? 0.094 : rows === 3 ? 0.068 : 0.048
       rackGroup.position.set(0, 0, rows === 2 ? 0.741 : 0.66)
       rackGroup.updateMatrix()
       rack(rackGroup, rows, cols, step, depth, rise, false)
@@ -771,21 +837,22 @@ export function initStage(canvas, sendPose, speakers) {
         deck.forEach((card, j) => {
           const r = Math.floor(j / cols),
             col = j % cols
-          const cw = Math.min(step * 0.907, depth * 0.684)
-          const ch = Math.min(depth * (0.812 - 0.047 * r), cw * 1.32)
+          const cw = Math.min(step * 0.915, depth * 1.05)
+          const ch = Math.min(depth * (r === 0 ? 0.91 : r === 1 ? 0.735 : 0.81), cw * 1.36)
           const t = hingedCard(
             rackGroup,
             card,
             j,
             (col - (cols - 1) / 2) * step,
             (rows - r) * rise + 0.003,
-            depth * r + 0.023,
+            depth * r + 0.017,
             cw,
             ch,
           )
           t.pivot.rotation.x = me.hidden.includes(card.key) ? pi / 2 : -0.065
           t.slot = t.pivot.position.clone()
           t.el = targets[j]
+          t.label = t.el?.querySelector('.card-name')
           tiles.push(t)
         })
     }
@@ -931,8 +998,10 @@ export function initStage(canvas, sendPose, speakers) {
       if (!pivot.visible) continue
       if (!dealing) {
         const diff = card.dest - pivot.rotation.x
-        if (Math.abs(diff) > 0.0005) pivot.rotation.x += diff * Math.min(1, blend * 1.52)
-        else if (card.eyeZ === eyeZ && card.eyeY === eyeY) continue
+        if (Math.abs(diff) > 0.0005) {
+          pivot.rotation.x += diff * Math.min(1, blend * 1.52)
+          card.el?.classList.toggle('folding', pivot.rotation.x > 0.06)
+        } else if (card.eyeZ === eyeZ && card.eyeY === eyeY) continue
         card.eyeZ = eyeZ
         card.eyeY = eyeY
       }
@@ -1074,36 +1143,92 @@ export function initStage(canvas, sendPose, speakers) {
     !me?.event &&
     !document.querySelector('dialog[open]') &&
     !ev.target.closest('button:not(.tile),input,.paper,.question,.tools')
-  let preventClick = false
+  // A Workshop name can be 60 characters long. A long press to read it
+  // must not also flip a card or open a guess when the finger lifts.
+  let peek,
+    peekTimer,
+    preventClick = false
+  function dismissName() {
+    clearTimeout(peekTimer)
+    peek?.remove()
+    peek = null
+  }
+  function readName(ev, delay, hold = false) {
+    const tile = ev.target.closest('.tile:not(.down)')
+    if (!tile || !valid(ev) || mode !== 'play') return
+    dismissName()
+    peekTimer = setTimeout(() => {
+      if (!tile.isConnected || tile.classList.contains('down') || !valid(ev)) return
+      if (hold) {
+        if (!drag) return
+        preventClick = true
+        drag = null
+      }
+      const rect = tile.getBoundingClientRect()
+      peek = document.createElement('div')
+      peek.className = 'card-peek'
+      peek.setAttribute('aria-hidden', 'true')
+      peek.append(
+        tile.querySelector('img').cloneNode(),
+        tile.querySelector('.card-name').textContent,
+      )
+      tile.closest('.play').append(peek)
+      const width = peek.offsetWidth
+      const height = peek.offsetHeight
+      const y = rect.top - height - 10
+      peek.style.left =
+        Math.round(clamp(rect.x + (rect.width - width) / 2, 8, w - width - 8)) + 'px'
+      peek.style.top = Math.round(clamp(y > 8 ? y : rect.bottom + 10, 8, h - height - 8)) + 'px'
+    }, delay)
+  }
+  window.addEventListener('pointerover', (ev) => {
+    if (!drag && ev.pointerType === 'mouse') readName(ev, 190)
+  })
+  window.addEventListener('pointerout', (ev) => {
+    if (ev.pointerType === 'mouse' && ev.target.closest('.tile')) dismissName()
+  })
+  window.addEventListener('focusin', (ev) => {
+    if (ev.target.matches('.tile:focus-visible')) readName(ev, 0)
+  })
+  window.addEventListener('focusout', () => {
+    if (!drag) dismissName()
+  })
+  window.addEventListener('blur', dismissName)
+  window.addEventListener('contextmenu', (ev) => {
+    if (ev.target.closest('.tile')) ev.preventDefault()
+  })
   window.addEventListener('pointerdown', (ev) => {
+    dismissName()
     if (!valid(ev) || ev.button > 2) return
     preventClick = false
     drag = { x: ev.clientX, y: ev.clientY, shift, tilt }
+    if (ev.pointerType !== 'mouse') readName(ev, 340, true)
   })
   window.addEventListener('pointermove', (ev) => {
     if (!drag || !current) return
     const dx = ev.clientX - drag.x,
       dy = ev.clientY - drag.y
     if (Math.abs(dx) + Math.abs(dy) < 6 && !preventClick) return
+    if (!preventClick) dismissName()
     preventClick = true
     zoom = false
     shift = clamp(drag.shift - (dx / h) * 1.23, -1.12, 1.12)
     tilt = clamp(drag.tilt - (dy / h) * 0.99, -0.36, 0.51)
   })
   window.addEventListener('pointerup', () => {
+    dismissName()
     drag = null
-    setTimeout(() => {
-      preventClick = false
-    }, 160)
   })
   window.addEventListener('pointercancel', () => {
+    dismissName()
     drag = null
     preventClick = false
   })
   window.addEventListener(
     'click',
     (ev) => {
-      if (preventClick && ev.target.closest('.tile')) {
+      if (preventClick && ev.detail && ev.target.closest('.tile')) {
+        preventClick = false
         ev.preventDefault()
         ev.stopPropagation()
       }
@@ -1268,7 +1393,10 @@ export function initStage(canvas, sendPose, speakers) {
     else if (!blocked()) {
       // Turn and HUD changes only replace DOM nodes, not the GPU buffers.
       const elements = el.querySelectorAll('.tile')
-      tiles.forEach((t, i) => (t.el = elements[i]))
+      tiles.forEach((t, i) => {
+        t.el = elements[i]
+        t.label = t.el?.querySelector('.card-name')
+      })
       for (const b of buttons) b.el = el.querySelector('[data-cap="' + b.key + '"]')
       positionCamera()
       scene.updateMatrixWorld()

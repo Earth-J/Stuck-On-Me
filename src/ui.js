@@ -127,7 +127,7 @@ export function how() {
       [
         '48735c4fae',
         'ดูการ์ดของเพื่อน',
-        'ปัดจอหรือลากเมาส์เพื่อมองรอบโต๊ะ คุณเห็นการ์ดทุกคนยกเว้นของตัวเอง กดแว่นขยายเพื่อซูม แตะการ์ดบนชั้นเพื่อคว่ำหรือเปิดคืน',
+        'ปัดจอหรือลากเมาส์เพื่อมองรอบโต๊ะ กดแว่นขยายเพื่อซูม ชี้เมาส์หรือแตะการ์ดค้างไว้เพื่ออ่านชื่อเต็ม แตะสั้น ๆ เพื่อคว่ำหรือเปิดคืน',
       ],
       [
         'f12958816a',
@@ -295,6 +295,14 @@ function revealHud(s, asker, mine) {
   )
 }
 
+export function boardHint(s, selecting) {
+  const action = selecting
+    ? 'แตะเพื่อทาย'
+    : globalThis.matchMedia?.('(pointer: coarse)').matches
+      ? 'แตะคว่ำ · กดค้างดูชื่อ'
+      : 'คลิกคว่ำ · ชี้ดูชื่อ'
+  return action + ' · ' + (s.deck.length - s.hidden.length) + ' ใบ'
+}
 export function play(s, sound, selecting) {
   const me = s.players.find((p) => p.id === s.me)
   const mine = s.me === s.asker,
@@ -385,18 +393,21 @@ export function play(s, sound, selecting) {
     '">' +
     s.deck
       .map(({ key, name }, idx) => {
-        const hidden = s.hidden.includes(key)
+        const solved = !active && me.card === key
+        const hidden = !solved && s.hidden.includes(key)
         return act(
           'card:' + key,
           '<small>' +
             (idx + 1) +
             '</small>' +
             art(key) +
-            '<span>' +
+            '<span class="card-name">' +
             e(name) +
             '</span>' +
             i('RotateCcw'),
-          'tile' + (hidden ? ' down' : ''),
+          'tile' +
+            (hidden ? ' down' : '') +
+            (solved ? ' solved' : !active && me.card ? ' dimmed' : ''),
           (show || s.tried.includes(key) || !active || (hidden && selecting) ? 'disabled ' : '') +
             'aria-label="' +
             (idx + 1) +
@@ -460,10 +471,8 @@ export function play(s, sound, selecting) {
     ' &nbsp; <img class="glyph" alt="" src="/ui/Coin.webp"> ' +
     me.score +
     ' คะแนน</span><span>' +
-    (selecting ? 'แตะเพื่อทาย' : 'แตะเพื่อคว่ำ / เปิด') +
-    ' · ' +
-    (s.deck.length - s.hidden.length) +
-    ' ใบ</span></div>' +
+    boardHint(s, selecting) +
+    '</span></div>' +
     board +
     '<div class="controls' +
     (solo ? ' practice' : '') +

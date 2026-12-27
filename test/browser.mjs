@@ -158,6 +158,29 @@ try {
     console.log('PASS pass and guess cap positions, peer receives head yaw, pitch and reset')
   }
   if (!isWebKit) {
+    if (await b.locator('body.immersive').count()) {
+      const card = b.locator('.tile').first()
+      const box = await card.boundingBox()
+      const touch = await b.context().newCDPSession(b)
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+      })
+      await b.locator('.card-peek').waitFor()
+      assert.equal(
+        await b.locator('.card-peek').textContent(),
+        await card.locator('.card-name').textContent(),
+      )
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await b.waitForTimeout(300)
+      assert.equal(await b.locator('.tile.down,.card-peek').count(), 0)
+      await touch.detach()
+      await card.tap()
+      await b.waitForSelector('.tile.down')
+      await card.tap()
+      await b.waitForSelector('.tile.down', { state: 'detached' })
+      console.log('PASS touch hold previews without flipping, subsequent taps still flip')
+    }
     await click(a, 'emotes')
     assert.equal(await a.locator('.gestures button').count(), 7)
     await click(a, 'gesture:3')
@@ -239,6 +262,13 @@ try {
           .filter(Boolean),
       )
       assert.deepEqual(bad, [], 'all 24 card centers reachable')
+      const names = a.locator('.tile .card-name:visible')
+      assert.equal(await names.count(), 24)
+      assert.ok(
+        await names.evaluateAll((all) =>
+          all.every((n) => parseFloat(getComputedStyle(n).fontSize) >= 10),
+        ),
+      )
     }
     await verifyCards()
     await click(a, 'focus')
@@ -246,8 +276,18 @@ try {
     await a.screenshot({ path: '.check/zoom.png' })
     await verifyCards()
     const tile = a.locator('.tile').first()
+    await tile.hover()
+    await a.locator('.card-peek').waitFor()
+    assert.equal(
+      await a.locator('.card-peek').textContent(),
+      await tile.locator('.card-name').textContent(),
+    )
+    await a.mouse.move(60, 120)
+    await a.locator('.card-peek').waitFor({ state: 'detached' })
+    console.log('PASS card captions and full name on hover')
     await tile.click()
     await a.waitForSelector('.tile.down')
+    assert.equal(await tile.locator('.card-name').isVisible(), false)
     await a.waitForTimeout(430)
     await tile.click()
     await a.waitForSelector('.tile.down', { state: 'detached' })

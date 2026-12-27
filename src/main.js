@@ -6,7 +6,21 @@ import '@fontsource/mitr/latin-600.css'
 import './style.css'
 import './room.css'
 import { embedded, identify, connect, invite, speakers } from './connection.js'
-import { home, how, i, e, art, face, act, iconBtn, lobby, play, results, ranking } from './ui.js'
+import {
+  home,
+  how,
+  i,
+  e,
+  art,
+  face,
+  act,
+  iconBtn,
+  lobby,
+  play,
+  results,
+  ranking,
+  boardHint,
+} from './ui.js'
 import { workshop } from './workshop.js'
 
 const $ = (s) => document.querySelector(s)
@@ -181,12 +195,7 @@ function updateBoard(next) {
     button.disabled = state.tried.includes(key) || (hidden && selecting)
   }
   const status = $('.boardtitle span:last-child')
-  if (status)
-    status.textContent =
-      (selecting ? 'แตะเพื่อทาย' : 'แตะเพื่อคว่ำ / เปิด') +
-      ' · ' +
-      (state.deck.length - state.hidden.length) +
-      ' ใบ'
+  if (status) status.textContent = boardHint(state, selecting)
 }
 function message(msg) {
   if (msg.type === 'emote' && emotes[msg.value]) {

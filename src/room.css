@@ -171,6 +171,60 @@ body:not(.immersive) .room-canvas {
 .immersive .their-card img {
   display: none;
 }
+.immersive .tile.captioned:not(.down):not(.folding) > .card-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  position: absolute;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  color: #281305;
+  background: var(--caption, #fff2cc);
+  font-family: Mitr, sans-serif;
+  font-weight: 500;
+  line-height: 1.28;
+  text-align: center;
+  pointer-events: none;
+  transform-origin: center bottom;
+}
+.immersive .tile.captioned:not(.down):not(.folding) > .card-name.single {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.immersive .tile.solved {
+  --caption: #b0ef8c;
+}
+.immersive .tile.dimmed {
+  --caption: #d8bea2;
+}
+.immersive .tile {
+  -webkit-touch-callout: none;
+}
+.card-peek {
+  position: fixed;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  width: max-content;
+  max-width: min(84vw, 23em);
+  padding: 0.6em 1em 0.7em;
+  font:
+    500 clamp(19px, 3.4vh, 32px)/1.35 Mitr,
+    sans-serif;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  background: url(/room/paper.webp) center/100% 100% no-repeat;
+  filter: drop-shadow(0 4px 5px #2d0c068c);
+  pointer-events: none;
+}
+.card-peek .art {
+  width: 2.5em;
+  flex: none;
+  border-radius: 4px;
+}
 .immersive .tile:focus-visible,
 .immersive.selecting .tile:not(.down),
 .immersive .tile:hover:not(:disabled) {
@@ -194,7 +248,7 @@ body:not(.immersive) .room-canvas {
 }
 .immersive .their-card,
 .immersive .opponent small {
-  font-size: clamp(13px, 1.75vh, 23px);
+  font-size: clamp(15px, 2.25vh, 24px);
   padding: 0;
   display: flex;
   width: 100%;
@@ -208,6 +262,13 @@ body:not(.immersive) .room-canvas {
 }
 .immersive .their-card {
   padding: 1px 0 5px;
+}
+.immersive .their-card span {
+  font-size: 1em;
+  color: #fff5d9;
+  text-shadow:
+    0 1px 2px #220900,
+    0 0 4px #220900;
 }
 .immersive .opponent small {
   display: block;
