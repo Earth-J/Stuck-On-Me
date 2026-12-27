@@ -1,0 +1,1478 @@
+:root {
+  --ink: #442510;
+  --cream: #ffeacd;
+  --yellow: #ffbe43;
+  --mint: #eecc86;
+  background: #27170f;
+}
+body {
+  background: radial-gradient(ellipse at 50% 33%, #81593a, #412717 60%, #231410);
+  color: #ffefd5;
+}
+body:before,
+.decor {
+  display: none;
+}
+.wordmark {
+  width: min(35vw, 66vh);
+  height: auto;
+  filter: drop-shadow(0 6px 9px #1a080869);
+}
+.open-setup,
+.welcome,
+.look-controls {
+  display: none;
+}
+.room-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  z-index: -2;
+}
+body:not(.immersive) .room-canvas {
+  display: none;
+}
+.immersive {
+  overflow: hidden;
+  touch-action: none;
+}
+.immersive:after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 43%, transparent 32%, #26070936 72%, #1605088c);
+  pointer-events: none;
+  z-index: -1;
+}
+.immersive #app {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.immersive #app button,
+.immersive #app .members,
+.immersive #app .settings,
+.immersive #app .question {
+  pointer-events: auto;
+}
+.immersive dialog {
+  touch-action: pan-y;
+}
+.immersive .stage {
+  display: none;
+}
+.immersive header {
+  z-index: 8;
+}
+.immersive header .round,
+.immersive header .help,
+.immersive header .profile,
+.immersive .code,
+.look-controls .round {
+  background: linear-gradient(170deg, #ffeed2, #efcd99);
+  border: 1px solid #ffebbd;
+  box-shadow:
+    0 4px 4px #2910058c,
+    inset 0 -3px 0 #b7895557;
+  color: var(--ink);
+}
+.immersive[data-screen='home']:after {
+  background:
+    linear-gradient(90deg, #170e0adc 0%, #23130b84 27%, transparent 60%),
+    radial-gradient(ellipse at 63% 51%, transparent 32%, #0e06053d 82%, #17080580);
+}
+.immersive .home {
+  grid-template-columns: 34% 66%;
+  align-content: center;
+}
+.immersive .tagline {
+  font-size: clamp(15px, 1.5vw, 24px);
+  text-shadow: 0 2px 4px #0d0200;
+}
+.immersive nav {
+  gap: 1px;
+  padding-top: 2.5vh;
+}
+.immersive .menu-btn {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent url(/room/btn.webp) center/100% 100% no-repeat;
+  min-height: clamp(60px, 10.5vh, 102px);
+  width: min(31vw, 51vh);
+  padding: 0 1.25em 0.2em;
+  font-size: clamp(19px, 3.6vh, 34px);
+  filter: drop-shadow(0 4px 3px #22080078);
+}
+.immersive .menu-btn.yellow {
+  background-image: url(/room/sun.webp);
+}
+.immersive .menu-btn span {
+  text-align: center;
+}
+.immersive .menu-btn .glyph:first-child {
+  width: 1.07em;
+}
+.immersive .menu-btn:hover {
+  transform: scale(1.045);
+}
+.welcome {
+  position: fixed;
+  left: 59%;
+  top: 12%;
+  width: fit-content;
+  max-width: 39vw;
+  font-size: clamp(17px, 1.85vw, 36px);
+  font-weight: 600;
+  line-height: 1.45;
+  background: url(/room/paper.webp) center/100% 100% no-repeat;
+  color: var(--ink);
+  padding: 1em 1.55em;
+  transform: rotate(1deg);
+  filter: drop-shadow(1px 5px 6px #22080093);
+}
+.immersive .welcome {
+  display: block;
+  top: 11%;
+  left: 65%;
+  font-size: clamp(16px, 1.67vw, 32px);
+}
+.welcome small {
+  font-size: 0.69em;
+  margin-top: 0.13em;
+}
+.immersive .play,
+.immersive .others,
+.immersive .opponents,
+.immersive .tray,
+.immersive .board,
+.immersive .turn,
+.immersive .screen,
+.immersive .lobby-main {
+  display: contents;
+}
+.immersive .tile,
+.immersive .tile.down {
+  position: fixed;
+  z-index: 2;
+  background: none;
+  box-shadow: none;
+  transform: none;
+  transition: none;
+  border: none;
+  border-radius: 4px;
+  touch-action: none;
+}
+.immersive .tile > *,
+.immersive .tile:after,
+.immersive .their-card img {
+  display: none;
+}
+.immersive .tile:focus-visible,
+.immersive.selecting .tile:not(.down),
+.immersive .tile:hover:not(:disabled) {
+  outline: 2px solid #ffdc71;
+  outline-offset: 0;
+  background: #ffcd581b;
+  box-shadow: 0 0 14px #ffcb417a;
+}
+.immersive .opponent {
+  position: fixed;
+  transform: translate(-50%, -27%);
+  text-align: center;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0;
+  text-shadow:
+    0 2px 4px #260800,
+    1px 0 1px #441600,
+    -1px 0 1px #441600;
+  z-index: 2;
+}
+.immersive .their-card,
+.immersive .opponent small {
+  font-size: clamp(13px, 1.75vh, 23px);
+  padding: 0;
+  display: flex;
+  width: 100%;
+  font-weight: 500;
+  color: #ffeed5;
+  text-shadow: inherit;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  justify-content: center;
+}
+.immersive .their-card {
+  padding: 1px 0 5px;
+}
+.immersive .opponent small {
+  display: block;
+  font-size: clamp(14px, 2.18vh, 32px);
+}
+.immersive .opponent.asking small {
+  color: #ffca43;
+}
+.immersive .turn > b,
+.immersive .question,
+.immersive .time,
+.immersive .boardtitle,
+.immersive .controls,
+.immersive .look-controls {
+  position: fixed;
+  z-index: 4;
+}
+.immersive .turn > b {
+  top: calc(2.25vh + var(--sait));
+  left: 50%;
+  max-width: 48%;
+  transform: translateX(-50%);
+  font-size: clamp(24px, 4.9vh, 54px);
+  line-height: 1.52;
+  color: #ffefdb;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.14em #3e210d;
+  text-shadow: 0 4px 0 #3e210d;
+}
+.immersive .question {
+  top: calc(10vh + var(--sait));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.82em 1.5em 1em;
+  max-width: min(58vw, 790px);
+  width: max-content;
+  background: url(/room/paper.webp) center/100% 100% no-repeat;
+  text-shadow: 0 1px #fff0da55;
+  font-size: clamp(15px, 2.1vh, 29px);
+  color: var(--ink);
+}
+.immersive .time {
+  top: calc(10px + var(--sait));
+  right: calc(var(--gutter) + var(--sair) + 215px);
+  height: 42px;
+  padding: 4px 16px;
+  color: var(--ink);
+  background: #ffe7bf;
+  border-radius: 25px;
+  box-shadow: 0 3px 4px #21080170;
+}
+.immersive .time.hurry {
+  color: #fff;
+  background: #bb452d;
+}
+.immersive .boardtitle {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  bottom: calc(2.5vh + var(--saib));
+  left: calc(1.4vw + var(--sail));
+  font-size: clamp(13px, 1.55vh, 23px);
+  background: url(/room/paper.webp) center/100% 100% no-repeat;
+  color: #4b2d15;
+  margin: 0;
+  padding: 1em 1.6em 1.25em;
+}
+.immersive .boardtitle > span:first-child {
+  font-size: 1.42em;
+}
+.immersive .controls {
+  justify-content: center;
+  bottom: calc(1.7vh + var(--saib));
+  left: 50%;
+  transform: translateX(-50%);
+  gap: clamp(6px, 1.3vw, 22px);
+  padding: 0;
+  white-space: nowrap;
+}
+.immersive .controls button {
+  color: var(--cream);
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(circle at 40% 25%, #976444, #62361e 67%, #37170e);
+  width: clamp(56px, 9.9vh, 103px);
+  height: clamp(56px, 9.9vh, 103px);
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 3px #542710,
+    0 5px 0 #3b1508,
+    0 7px 9px #16020095;
+  border: clamp(3px, 0.6vh, 8px) solid #cf7d24;
+  padding: 0 2px 4px;
+  gap: 0;
+  font-size: clamp(11px, 1.38vh, 17px);
+  line-height: 1.25;
+}
+.immersive .controls button .glyph {
+  width: 2em;
+  height: 2em;
+}
+.immersive .controls button.yellow,
+.immersive .controls button:hover {
+  border-color: #ffbf43;
+}
+.immersive .controls button[data-do='clues'] {
+  flex-direction: row;
+  gap: 1px;
+}
+.immersive .controls button[data-do='clues'] span:not(.glyph) {
+  display: none;
+}
+.immersive .controls b {
+  background: #3b190fcb;
+  color: var(--cream);
+  border-radius: 16px;
+  padding: 7px 14px;
+  font-size: 15px;
+  white-space: normal;
+  text-align: center;
+}
+.immersive .look-controls {
+  display: flex;
+  right: calc(var(--sair) + 2vw);
+  bottom: calc(4vh + var(--saib));
+  gap: 6px;
+}
+.immersive .look-controls button {
+  width: 41px;
+  min-height: 41px;
+  font-size: 16px;
+  padding: 0;
+}
+.immersive .lobby-title {
+  position: fixed;
+  top: calc(3vh + var(--sait));
+  left: 50%;
+  transform: translateX(-50%);
+}
+.immersive .lobby-title h2 {
+  display: none;
+}
+.immersive .members {
+  position: fixed;
+  top: calc(13vh + var(--sait));
+  left: calc(2vw + var(--sail));
+  background: #44281dcd;
+  border: none;
+  color: #ffecd1;
+  width: clamp(210px, 20vw, 300px);
+  box-shadow: 0 5px 12px #1f050649;
+  padding: 14px 16px;
+  border-radius: 19px;
+}
+.immersive .members .between {
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.immersive .bot-count {
+  gap: 6px;
+}
+.immersive .roster {
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+.immersive .player {
+  background: none;
+  padding: 0;
+  font-size: 15px;
+}
+.immersive .player .face {
+  width: 32px;
+  height: 32px;
+}
+.immersive .player .glyph {
+  color: #ffc439;
+}
+.immersive .config {
+  display: contents;
+}
+.immersive .config h3 {
+  display: none;
+}
+.immersive .open-setup {
+  display: flex;
+  position: fixed;
+  bottom: calc(3vh + var(--saib));
+  left: calc(3vw + var(--sail));
+  border-radius: 14px;
+}
+.immersive .settings {
+  display: none;
+}
+.immersive.configure .settings {
+  display: block;
+  position: fixed;
+  z-index: 10;
+  background: #ffecc9;
+  bottom: calc(3vh + 65px + var(--saib));
+  left: calc(3vw + var(--sail));
+  border-radius: 20px;
+  padding: 16px;
+  width: min(360px, 90vw);
+  max-height: 68dvh;
+  overflow: auto;
+  touch-action: pan-y;
+  box-shadow: 0 5px 16px #10000094;
+}
+.immersive .config .primary,
+.immersive .config p {
+  position: fixed;
+  bottom: calc(3vh + var(--saib));
+  right: calc(3vw + var(--sair));
+  margin: 0;
+  width: fit-content;
+}
+.immersive .config p {
+  color: var(--cream);
+  text-shadow: 0 1px 4px #360d04;
+}
+.immersive .config .primary + p {
+  bottom: calc(3vh + var(--saib) + 68px);
+}
+[data-screen='play'] #toast {
+  bottom: auto;
+  top: 27%;
+  font-size: 15px;
+}
+[data-screen='play']:not(.immersive) .turn > b {
+  color: #834311;
+}
+[data-screen='play']:not(.immersive) .tray {
+  background: #3b2019;
+}
+@media (max-width: 1000px) {
+  .immersive .tools button.help span:not(.glyph) {
+    display: none;
+  }
+  .immersive .time {
+    right: calc(var(--sair) + var(--gutter) + 151px);
+    font-size: 17px;
+    padding: 4px 11px;
+  }
+  .immersive .turn > b {
+    font-size: clamp(19px, 3.7vh, 32px);
+    max-width: 35%;
+  }
+  .immersive .members {
+    width: 197px;
+  }
+  .immersive .boardtitle {
+    font-size: 11px;
+  }
+}
+@media (max-aspect-ratio: 1.02) {
+  .immersive .home {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .wordmark {
+    width: min(71vw, 33vh);
+    max-height: 21vh;
+    object-fit: contain;
+  }
+  .immersive .welcome,
+  .immersive .tagline {
+    display: none;
+  }
+  .immersive .menu-btn {
+    width: min(74vw, 41vh);
+    min-height: clamp(49px, 7.65vh, 88px);
+    font-size: clamp(17px, 2.55vh, 28px);
+  }
+  .immersive[data-screen='home']:after {
+    background: radial-gradient(ellipse at center, #17080500 26%, #12050499);
+  }
+  .immersive .branding {
+    margin-top: 0;
+  }
+  .immersive nav {
+    gap: 0;
+    padding: 0;
+  }
+  .immersive .lobby-title {
+    top: calc(var(--sait) + 11vh);
+    white-space: nowrap;
+  }
+  .immersive .members {
+    top: auto;
+    bottom: calc(var(--saib) + 14vh);
+    left: 4vw;
+    width: 92vw;
+  }
+  .immersive .roster {
+    grid-template-columns: 1fr 1fr;
+  }
+  .immersive .config .primary + p {
+    bottom: calc(var(--saib) + 10vh);
+    font-size: 13px;
+  }
+  .immersive .open-setup,
+  .immersive .config .primary {
+    font-size: 15px;
+    min-height: 48px;
+    padding: 8px 14px 10px;
+  }
+  .immersive .turn > b {
+    top: calc(var(--sait) + 7vh);
+    max-width: 90%;
+    font-size: clamp(19px, 3.2vh, 32px);
+  }
+  .immersive .question {
+    top: calc(var(--sait) + 12.7vh);
+    max-width: 93vw;
+    font-size: clamp(13px, 1.8vh, 21px);
+    padding: 1em 1.5em;
+  }
+  .immersive .time {
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    height: 38px;
+  }
+  .immersive .opponent small,
+  .immersive .their-card {
+    font-size: 12px;
+  }
+  .immersive .boardtitle {
+    bottom: calc(var(--saib) + 12vh);
+    left: 1vw;
+    padding: 0.7em 1em 0.88em;
+  }
+  .immersive .look-controls {
+    bottom: calc(var(--saib) + 13vh);
+  }
+  .immersive .controls {
+    width: 94%;
+    bottom: calc(var(--saib) + 1.8vh);
+    gap: 12px;
+  }
+  .immersive .controls button {
+    flex: 0 0 auto;
+    width: clamp(54px, 8.5vh, 91px);
+    height: clamp(54px, 8.5vh, 91px);
+  }
+}
+@media (max-height: 550px) and (min-aspect-ratio: 1.02) {
+  .immersive .wordmark {
+    width: 48vh;
+  }
+  .immersive .menu-btn {
+    min-height: 13vh;
+    width: min(33vw, 60vh);
+    font-size: 4.6vh;
+    padding-bottom: 0.12em;
+  }
+  .immersive .tagline {
+    font-size: 3.3vh;
+  }
+  .immersive .home {
+    padding-top: 0;
+  }
+  .immersive .welcome {
+    top: 16%;
+    font-size: 3.15vh;
+  }
+  .immersive .question {
+    top: 12%;
+    font-size: 12px;
+    padding: 0.75em 1.3em;
+  }
+  .immersive .opponent small,
+  .immersive .their-card {
+    font-size: 11px;
+  }
+  .immersive .controls {
+    min-height: 0;
+    bottom: calc(var(--saib) + 1.3vh);
+  }
+  .immersive .controls button {
+    height: 12vh;
+    width: 12vh;
+    min-height: 42px;
+    min-width: 42px;
+    font-size: 9px;
+    border-width: 2px;
+  }
+  .immersive .controls button .glyph {
+    width: 16px;
+    height: 16px;
+  }
+  .immersive .boardtitle {
+    font-size: 10px;
+    padding: 0.8em 1em;
+  }
+  .immersive .look-controls button {
+    width: 35px;
+    min-height: 35px;
+  }
+  .immersive .members {
+    top: 22%;
+    max-height: 56%;
+    overflow: auto;
+    touch-action: pan-y;
+  }
+  .immersive .config .primary,
+  .immersive .open-setup {
+    font-size: 15px;
+    min-height: 40px;
+  }
+}
+@media (max-width: 520px) {
+  .immersive .time {
+    font-size: 13px;
+    height: 34px;
+    top: calc(15px + var(--sait));
+    padding: 3px 6px;
+  }
+  .immersive[data-screen='play'] header button {
+    font-size: 12px;
+    min-height: 35px;
+  }
+  .immersive[data-screen='play'] header .round,
+  .immersive[data-screen='play'] .tools .help {
+    width: 35px;
+  }
+  .immersive .tools,
+  .immersive .gamehead {
+    gap: 4px;
+  }
+  .immersive .opponent small,
+  .immersive .their-card {
+    font-size: 11px;
+    line-height: 1.3;
+  }
+}
+
+.seat-link .face,
+.seat-link .art {
+  width: 42px;
+}
+.seat-link span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.immersive .look-controls {
+  gap: 5px;
+}
+.immersive .question span {
+  display: block;
+  color: #43220f;
+}
+.immersive .turn > b {
+  overflow: visible;
+  max-width: 42vw;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.immersive .turn > b {
+  overflow: hidden;
+  padding: 0 0.11em 0.06em;
+}
+@media (max-aspect-ratio: 1.02) {
+  .immersive .turn > b {
+    max-width: 90vw;
+  }
+}
+@media (max-width: 370px) {
+  .immersive .look-controls button {
+    width: 34px;
+    min-height: 34px;
+  }
+  .immersive .look-controls {
+    gap: 4px;
+  }
+}
+@media (max-width: 720px) and (min-aspect-ratio: 1.02) {
+  .immersive .time {
+    right: calc(var(--sair) + 145px);
+    height: 33px;
+    font-size: 13px;
+    padding: 4px 7px;
+  }
+  .immersive .turn > b {
+    max-width: 32vw;
+  }
+}
+@media (max-height: 440px) {
+  .immersive .question {
+    top: 10%;
+    font-size: 11px;
+  }
+  .immersive .turn > b {
+    font-size: 17px;
+  }
+  .immersive .opponent small,
+  .immersive .their-card {
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 860px) {
+  .immersive .look-controls .round {
+    width: 34px;
+    min-height: 34px;
+  }
+}
+@media (max-width: 420px), (max-width: 780px) and (min-aspect-ratio: 1.02) {
+  .immersive .look-controls [data-do='viewleft'],
+  .immersive .look-controls [data-do='viewright'] {
+    display: none;
+  }
+}
+@media (max-height: 440px) and (min-aspect-ratio: 1.02) {
+  .immersive .look-controls {
+    gap: 4px;
+  }
+  .immersive .look-controls .round {
+    width: 33px;
+    min-height: 35px;
+  }
+}
+
+.tile .glyph {
+  display: none;
+}
+.immersive .tile.down:not(:disabled) .glyph {
+  display: block;
+  color: #f3d49a;
+  width: 39%;
+  height: 39%;
+  padding: 3px;
+  background: #49220d96;
+  border-radius: 100%;
+  filter: drop-shadow(0 1px 3px #1b0800b3);
+}
+
+/* Invisible keyboard and touch targets follow the projected physical caps. */
+.immersive .controls {
+  display: contents;
+  transform: none;
+}
+.immersive .controls button[data-cap] {
+  position: fixed;
+  z-index: 5;
+  min-height: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: transparent;
+  transform: none;
+  touch-action: manipulation;
+}
+.immersive .controls button[data-cap] > * {
+  display: none;
+}
+.immersive .controls button[data-cap]:focus-visible {
+  outline: 3px solid #ffdb58;
+}
+.immersive .controls button:not([data-cap]),
+.immersive .controls > b {
+  position: fixed;
+  z-index: 4;
+  bottom: calc(var(--saib) + 3.6vh);
+  left: 50%;
+  transform: translateX(-50%);
+}
+.immersive .controls button:not([data-cap]) {
+  min-width: 0;
+}
+.immersive .controls > b {
+  max-width: 42vw;
+  font-size: clamp(10px, 1.85vh, 18px);
+}
+.immersive .controls [data-do='clues']:not([data-cap]) {
+  left: calc(50% - min(22vh, 23vw));
+}
+.immersive .controls [data-do='ask']:not([data-cap]) {
+  left: calc(50% + min(22vh, 23vw));
+}
+.immersive .controls [data-do='cancelGuess']:not([data-cap]) {
+  left: calc(50% + min(23vh, 25vw));
+}
+.immersive .opponent small .glyph {
+  width: 0.9em;
+  height: 0.9em;
+}
+.immersive .opponent.speaking small,
+.roster .speaking span {
+  color: #87ffba;
+  text-shadow:
+    0 2px 3px #17311b,
+    0 0 9px #32e56d;
+}
+.immersive .opponent.speaking small .glyph {
+  transform: scale(1.15);
+}
+.immersive .opponent small,
+.immersive .their-card {
+  line-height: 1.33;
+}
+.immersive .opponent small {
+  max-width: 100%;
+}
+.immersive .their-card span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.immersive .question {
+  top: 9.2vh;
+  padding: 0.57em 1.35em 0.76em;
+}
+@media (max-aspect-ratio: 1.02) {
+  .immersive .question {
+    top: calc(var(--sait) + 12.7vh);
+  }
+  .immersive .controls button:not([data-cap]) {
+    bottom: 1.3vh;
+    width: min(15vw, 7.2vh);
+    height: min(15vw, 7.2vh);
+  }
+  .immersive .controls [data-do='clues']:not([data-cap]) {
+    left: 16vw;
+  }
+  .immersive .controls [data-do='ask']:not([data-cap]) {
+    left: 84vw;
+  }
+}
+@media (max-height: 440px) and (min-aspect-ratio: 1.02) {
+  .immersive .question {
+    top: 10%;
+    font-size: 11px;
+  }
+}
+
+/* Interface art from UI/Art and UI/Felt. The original face has no Thai
+   alphabet, so Thai glyphs use Mitr. */
+@font-face {
+  font-family: Akaya;
+  src: url(/ui/Akaya.ttf) format('truetype');
+  font-display: swap;
+  unicode-range: U+0000-024F;
+}
+:root {
+  font-family: Akaya, Mitr, system-ui, sans-serif;
+}
+.glyph {
+  display: inline-block;
+  object-fit: contain;
+  vertical-align: middle;
+  flex: 0 0 auto;
+}
+.glyph.tint {
+  background: currentColor;
+  mask: var(--glyph) center/contain no-repeat;
+}
+.glyph.Minus {
+  clip-path: inset(40% 0);
+}
+.glyph.VolumeX {
+  opacity: 0.4;
+}
+.immersive .menu-btn .glyph {
+  display: none;
+}
+.immersive .menu-btn {
+  justify-content: center;
+  position: relative;
+}
+.immersive .menu-btn.yellow::before {
+  content: '';
+  position: absolute;
+  left: -0.56em;
+  width: 1.7em;
+  height: 1.7em;
+  background: url(/ui/Felt_Marker.webp) center/contain no-repeat;
+}
+.immersive .menu-btn:nth-child(2) {
+  background-image: url(/ui/Felt_MenuRow1_Cream.webp);
+}
+.immersive .menu-btn:nth-child(3) {
+  background-image: url(/ui/Felt_MenuRow3_Cream.webp);
+}
+dialog,
+.paper,
+.immersive .settings,
+.immersive.configure .settings {
+  color: var(--ink);
+  border: none;
+  border-radius: 0;
+  background: transparent url(/room/paper.webp) center/100% 100% no-repeat;
+  box-shadow: none;
+}
+.immersive .members {
+  color: var(--cream);
+  background: transparent url(/ui/Felt_Panel_Walnut.webp) center/100% 100% no-repeat;
+}
+.immersive header .round,
+.look-controls .round,
+dialog .round,
+.bot-count .round,
+.round {
+  color: var(--ink);
+  background: transparent url(/ui/Felt_Knob_Cream.webp) center/137% 137% no-repeat;
+  border: 0;
+  box-shadow: none;
+  padding: 0 0 0.18em;
+}
+.immersive header .round:hover,
+.look-controls .round:hover,
+.bot-count .round:hover {
+  background-image: url(/ui/Felt_Knob_Sun.webp);
+}
+.immersive .round:active {
+  background-image: url(/ui/Felt_Knob_Press.webp);
+}
+.immersive header .help,
+.immersive .time,
+.immersive header .profile,
+.immersive .code,
+.immersive .open-setup,
+.help,
+.profile,
+.code,
+.primary,
+.prompts .cream,
+.choices button,
+.immersive .controls button:not([data-cap]) {
+  border: none;
+  box-shadow: none;
+  background: transparent url(/ui/Felt_Pill_Cream.webp) center/110% 135% no-repeat;
+  color: var(--ink);
+}
+.immersive .time {
+  padding-inline: 1.5em;
+  min-width: 6.6em;
+  font-size: 1.18rem;
+  gap: 0.5em;
+}
+.immersive .time.hurry {
+  color: #aa2100;
+}
+.primary,
+.choices button,
+.prompts .cream {
+  background-image: url(/ui/Felt_Slab_Cream.webp);
+}
+.choices button.active,
+.primary.yellow,
+.immersive .code.yellow {
+  background-image: url(/ui/Felt_Slab_Sun.webp);
+  color: var(--ink);
+}
+.primary.mint {
+  background-image: url(/ui/Felt_Slab_Leaf.webp);
+  color: white;
+}
+.immersive .controls button:not([data-cap]) {
+  background: transparent url(/ui/Felt_Knob_Cream.webp) center/135% 135% no-repeat;
+}
+.immersive .controls [data-do='ask']:not([data-cap]) {
+  background-image: url(/ui/Felt_Knob_Sun.webp);
+}
+.immersive .player .glyph {
+  color: #ffcb50;
+  width: 1.25em;
+}
+.immersive .boardtitle > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 0.32em;
+}
+.immersive .boardtitle .glyph {
+  width: 1.4em;
+  height: 1.4em;
+}
+.immersive .opponent small .Mic {
+  color: #efd4ac;
+}
+.immersive .opponent.speaking small .Mic {
+  color: #9effb1;
+}
+.immersive .turn > b,
+.outcome {
+  font-weight: 500;
+}
+.immersive .menu-btn .glyph:first-child {
+  display: none;
+}
+.immersive .turn .time strong {
+  font-size: 1.35em;
+  line-height: 1;
+  font-weight: 500;
+}
+@media (max-width: 1000px), (max-height: 540px) {
+  .immersive .time {
+    min-width: 0;
+    padding-inline: 1.12em;
+    font-size: 14px;
+    gap: 0.33em;
+  }
+}
+@media (max-width: 500px) {
+  .immersive .time {
+    padding-inline: 0.68em;
+    font-size: 12px;
+  }
+}
+.prompts.gestures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.prompts.gestures button {
+  justify-content: center;
+}
+.spotlight {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 7;
+  text-align: center;
+  background: radial-gradient(ellipse at 48% 47%, transparent 28%, #23070954 76%, #180707ab);
+}
+.spotlight .outcome {
+  position: absolute;
+  top: calc(2.5vh + var(--sait));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  text-align: left;
+  align-items: center;
+  gap: 0.56em;
+  padding: 0.52em 1.08em 0.61em 0.9em;
+  width: max-content;
+  min-width: min(39vw, 17em);
+  max-width: 60vw;
+  line-height: 1.29;
+  font-size: clamp(17px, 3.65vh, 46px);
+  background: url(/ui/Felt_Slab_Leaf.webp) center/109% 131% no-repeat;
+  color: #fff5db;
+  text-shadow: 0 1px 2px #491e114a;
+  filter: drop-shadow(0 3px 2px #24060966);
+}
+.miss .outcome {
+  background-image: url(/ui/Felt_Slab_Tomato.webp);
+}
+.outcome > div {
+  min-width: 0;
+}
+.outcome b,
+.outcome small,
+.guess-name small {
+  display: block;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.outcome small {
+  font-size: 0.68em;
+  margin-top: 0.14em;
+}
+.guess-name,
+.point-pop,
+.guess-bubble strong {
+  font-weight: 500;
+  color: #fff5da;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.19em #341a0d;
+  text-shadow: 0 0.1em 0 #341a0d;
+}
+.guess-name,
+.point-pop {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -100%);
+  top: 26%;
+  font-size: clamp(15px, 2.95vh, 33px);
+  line-height: 1.32;
+  max-width: 50vw;
+  color: #ffcb6a;
+}
+.guess-name small {
+  font-size: 0.88em;
+  color: #fff1d4;
+}
+.point-pop {
+  color: #fff6e3;
+  background: url(/ui/Felt_Slab_Sun.webp) center/110% 131% no-repeat;
+  padding: 0.4em 0.7em 0.57em;
+  white-space: nowrap;
+  filter: drop-shadow(0 0.15em 0.1em #22070477);
+}
+.guess-bubble {
+  position: absolute;
+  top: 35%;
+  left: 64%;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.43em 0.79em 0.59em 0.57em;
+  font-size: clamp(17px, 4.1vh, 46px);
+  line-height: 1.2;
+  background: url(/room/paper.webp) center/100% 100% no-repeat;
+  max-width: 28vw;
+  overflow-wrap: anywhere;
+  filter: drop-shadow(0 3px 2px #24060966);
+}
+.guess-bubble:before,
+.guess-bubble:after {
+  content: '';
+  position: absolute;
+  right: calc(100% + 0.22em);
+  top: 98%;
+  width: 0.66em;
+  height: 0.66em;
+  background: url(/ui/Felt_Knob_Cream.webp) center/134% no-repeat;
+}
+.guess-bubble:after {
+  width: 0.4em;
+  height: 0.4em;
+  right: calc(100% + 0.95em);
+  top: 128%;
+}
+.spotlight img.art {
+  flex: none;
+  width: 2em;
+  height: 2.36em;
+  object-fit: contain;
+  padding: 0.32em;
+  background: url(/ui/Felt_Check_Cream.webp) center/140% 139%;
+  transform: rotate(-4deg);
+}
+.immersive .boardtitle .Mic {
+  display: none;
+}
+.immersive.self-speaking .boardtitle .Mic {
+  display: inline-block;
+  color: #35733c;
+}
+[data-guessing] .look-controls,
+[data-guessing] .opponent,
+[data-guessing] .gamehead {
+  visibility: hidden !important;
+}
+[data-guessing] .their-card,
+[data-guessing] .tile {
+  pointer-events: none !important;
+}
+body:not(.immersive) .guess-bubble {
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 80vw;
+}
+@media (max-aspect-ratio: 1.02) {
+  .immersive .guess-bubble {
+    left: 50%;
+    transform: translateX(-50%);
+    top: 73%;
+    max-width: 74vw;
+    width: max-content;
+    font-size: 3.1vh;
+  }
+  .guess-bubble::before,
+  .guess-bubble::after {
+    display: none;
+  }
+  .spotlight .outcome {
+    font-size: 2.4vh;
+    max-width: 78vw;
+    top: calc(7vh + var(--sait));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .locked .guess-bubble {
+    animation: thinking 0.38s 0.18s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  }
+  .locked .guess-name {
+    animation: fade-name 3s both;
+  }
+  .point-pop {
+    animation: points-up 0.39s var(--elapsed) cubic-bezier(0.15, 1.55, 0.34, 1) both;
+  }
+  .miss .guess-bubble {
+    animation: vanish 0.19s calc(0.18s + var(--elapsed)) ease-in both;
+  }
+  .spotlight .outcome {
+    animation: result-in 0.36s calc(0.35s + var(--elapsed)) cubic-bezier(0.2, 1.38, 0.5, 1) both;
+  }
+  @keyframes fade-name {
+    0%,
+    100% {
+      opacity: 0;
+    }
+    20%,
+    60% {
+      opacity: 1;
+    }
+  }
+  @keyframes thinking {
+    from {
+      scale: 0.65;
+      opacity: 0;
+      rotate: -6deg;
+    }
+  }
+  @keyframes vanish {
+    to {
+      scale: 0.58;
+      opacity: 0;
+      rotate: 5deg;
+    }
+  }
+  @keyframes points-up {
+    from {
+      scale: 0.4;
+      translate: 0 2em;
+    }
+  }
+  @keyframes result-in {
+    from {
+      opacity: 0;
+      translate: 0 -76%;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .miss .guess-bubble,
+  .point-pop {
+    display: none;
+  }
+}
+
+#toast,
+.seat-link,
+.deck-btn,
+.looks button,
+.rank .player,
+.clue,
+dialog input {
+  background: transparent url(/ui/Felt_Field_Cream.webp) center/109% 140% no-repeat;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  color: var(--ink);
+}
+#toast {
+  background-image: url(/room/paper.webp);
+  background-size: 100% 100%;
+}
+.looks button {
+  background-image: url(/ui/Felt_Check_Cream.webp);
+  background-size: 135% 135%;
+}
+.looks button.active {
+  background-image: url(/ui/Felt_Check_Sun.webp);
+}
+.deck-btn.active {
+  background-image: url(/ui/Felt_Slab_Sun.webp);
+}
+dialog::backdrop {
+  background: #1c0c08b5;
+}
+.immersive .opponent small .glyph {
+  display: inline-block;
+}
+.immersive .opponent .their-card span {
+  padding-inline: 0.29em;
+}
+.immersive .controls button[data-cap]:focus-visible {
+  outline-offset: 2px;
+}
+.immersive .controls > b {
+  background: transparent url(/ui/Felt_Panel_Walnut.webp) center/100% 100% no-repeat;
+}
+.immersive .question {
+  top: calc(9.2vh + var(--sait));
+}
+@media (max-aspect-ratio: 1.02) {
+  .immersive .question {
+    top: calc(12.7vh + var(--sait));
+  }
+}
+@media (max-height: 440px) {
+  .immersive .question {
+    top: calc(10vh + var(--sait));
+  }
+  .spotlight .outcome {
+    font-size: 16px;
+  }
+  .guess-bubble {
+    font-size: 16px;
+  }
+}
+.play.opening .opponents {
+  display: none;
+}
+.immersive .play.opening .question {
+  display: none;
+}
+.immersive .play.opening .turn {
+  pointer-events: none;
+}
+
+.my-turn {
+  position: fixed;
+  z-index: 7;
+  top: 55%;
+  left: 50%;
+  width: min(76vw, 153vh);
+  padding: 0.12em 0 0.17em;
+  font-size: min(6.8vw, 13.3vh);
+  line-height: 1.21;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  color: #3a190d;
+  text-align: center;
+  transform: translate(-50%, -50%);
+  animation: my-turn 2.2s var(--elapsed) both;
+}
+.my-turn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url(/ui/Felt_Slab_Sun.webp) center/109% 131% no-repeat;
+  opacity: 0.94;
+  filter: drop-shadow(0 0.027em 0.022em #46120370);
+}
+.my-turn b {
+  font-weight: 400;
+  color: #fff3da;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.085em #402114;
+  text-shadow: 0 0.066em 0 #402114;
+}
+.my-turn span {
+  font-weight: 400;
+  font-size: 0.331em;
+  line-height: 1.56;
+}
+.my-turn + .turn > b,
+.my-turn + .turn .question {
+  opacity: 0;
+}
+@keyframes my-turn {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -36%) scale(0.7);
+  }
+  11% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.055);
+  }
+  20%,
+  82% {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -57%) scale(0.96);
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .my-turn {
+    width: 95vw;
+    font-size: 8.7vw;
+  }
+  .my-turn span {
+    font-size: 0.39em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .my-turn {
+    animation: none;
+  }
+}
+[data-guessing='self'] .spotlight .outcome {
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  width: min(91vw, 78vh, 760px);
+  min-width: 0;
+  max-width: none;
+  background: transparent;
+  color: #3d2011;
+  text-shadow: none;
+  text-align: center;
+  font-size: min(4.85vw, 4.05vh, 40px);
+  animation: personal-result 1s var(--elapsed) both;
+}
+.personal-result {
+  font-weight: 400;
+  width: 100%;
+  padding: 1.18em 0.85em 0.76em;
+  line-height: 1.5;
+  background: url(/room/paper.webp) center/100% 100% no-repeat;
+  overflow-wrap: anywhere;
+}
+.personal-result b {
+  width: fit-content;
+  min-width: 64%;
+  max-width: 100%;
+  margin: 0 auto 0.35em;
+  padding: 0.085em 0.36em 0.17em;
+  font-size: 2.05em;
+  line-height: 1.5;
+  font-weight: 400;
+  color: #fffae9;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.14em #351b0d;
+  text-shadow: 0 0.075em 0 #351b0d;
+  background: url(/ui/Felt_Slab_Leaf.webp) center/109% 131% no-repeat;
+  filter: drop-shadow(0 0.055em 0.045em #4b200c66);
+}
+.miss .personal-result b {
+  background-image: url(/ui/Felt_Slab_Tomato.webp);
+}
+.personal-result .answer-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.32em;
+  font-size: 1.22em;
+  margin: 0.22em auto;
+}
+.spotlight .personal-result .answer-card img.art {
+  width: 1.45em;
+  height: 1.67em;
+  padding: 0.15em;
+  object-fit: contain;
+  background: url(/ui/Felt_Check_Cream.webp) center/136% 130% no-repeat;
+  filter: drop-shadow(0 0.05em 0.065em #3a130d7a);
+}
+.personal-result small {
+  font-size: 0.86em;
+  font-weight: 400;
+  color: #69442a;
+  margin-top: 0.37em;
+}
+@keyframes personal-result {
+  0%,
+  65% {
+    opacity: 0;
+    transform: translate(-50%, -40%) scale(0.75);
+  }
+  87% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.05);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-guessing='self'] .spotlight .outcome {
+    animation: none;
+  }
+}

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
+    />
+    <meta name="theme-color" content="#254eb7" />
+    <link rel="icon" href="/friends/1.webp" />
+    <script>
+      const ua = navigator.userAgent
+      const tablet =
+        /iPad/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+      const phone =
+        !tablet &&
+        (/iPhone|iPod|Android.+Mobile|Windows Phone/i.test(ua) ||
+          navigator.userAgentData?.mobile ||
+          (navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) <= 600))
+      if (phone) document.documentElement.classList.add('phone')
+    </script>
+    <style>
+      #rotate-phone {
+        display: none;
+      }
+      @media (orientation: portrait) {
+        .phone body > :not(#rotate-phone),
+        .phone body::before,
+        .phone body::after {
+          display: none !important;
+        }
+        .phone body {
+          overflow: hidden !important;
+          background: #271609 !important;
+        }
+        .phone #rotate-phone {
+          position: fixed;
+          inset: 0;
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+          align-items: center;
+          background: radial-gradient(ellipse at center, #55311c, #20110b);
+          padding: 24px;
+          text-align: center;
+          color: #ffedcf;
+        }
+        .phone #rotate-phone svg {
+          width: 100px;
+          height: 100px;
+          color: #ffc24d;
+          stroke-width: 2;
+          margin: 24px auto;
+        }
+        .phone #rotate-phone strong {
+          display: block;
+          font-size: clamp(21px, 6.2vw, 30px);
+        }
+        .phone #rotate-phone span {
+          font-size: 15px;
+          font-weight: 400;
+          margin-top: 8px;
+          color: #fbd99c;
+        }
+      }
+    </style>
+    <title>Stuck On Me • ทายการ์ดบนหน้าผาก</title>
+  </head>
+  <body>
+    <aside id="rotate-phone" role="status">
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 64 64"
+        stroke="currentColor"
+        fill="none"
+        stroke-linejoin="round"
+        stroke-linecap="round"
+      >
+        <rect x="20" y="10" width="24" height="44" rx="4" transform="rotate(55 32 32)" />
+        <path d="M14 31l6 9M6 24Q13 4 36 5l-6-4M36 5l-7 6M58 40Q51 60 28 59l6 4M28 59l7-6" />
+      </svg>
+      <strong>หมุนโทรศัพท์เป็นแนวนอน</strong>
+      <span>เกมนี้ไม่รองรับโทรศัพท์แนวตั้ง</span>
+    </aside>
+
+    <main id="app"></main>
+    <dialog id="modal"></dialog>
+    <div id="toast" role="status"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

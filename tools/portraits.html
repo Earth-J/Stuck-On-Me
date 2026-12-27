@@ -1,0 +1,31 @@
+<!doctype html><html><body><script type="module">
+import * as T from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
+const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+const r=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true})
+r.setSize(360,360)
+const scene=new T.Scene()
+scene.add(new T.HemisphereLight(0xfff7fa,0xffccbb,1.9))
+const sun=new T.DirectionalLight(0xfff4df,2.2)
+sun.position.set(-3,5,4)
+scene.add(sun)
+window.portrait=async i=>{
+ const obj=(await loader.loadAsync('/friends/'+i+'.glb')).scene
+ const head=obj.getObjectByName('head')
+  for (const name of ['jaw','eyeL','eyeR']) {
+    const part=obj.getObjectByName(name)
+    if (part) head.attach(part)
+  }
+  scene.add(head)
+ const a=new T.Box3().setFromObject(head)
+ const center=a.getCenter(new T.Vector3())
+ const size=a.getSize(new T.Vector3())
+ const v=Math.max(size.x,size.y)*.52
+ const cam=new T.OrthographicCamera(-v,v,v,-v,.01,10)
+ cam.position.set(center.x,center.y,3)
+ r.render(scene,cam)
+ scene.remove(head)
+ return r.domElement.toDataURL()
+}
+</script></body></html>

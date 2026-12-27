@@ -1,0 +1,43 @@
+{
+  "name": "stuck-on-me-activity",
+  "version": "1.0.0",
+  "description": "Three.js party game for Discord Activities and browsers",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "test": "node --test test/game.test.js test/network.test.js",
+    "build": "vite build",
+    "start": "node server/index.js",
+    "dev": "node server/index.js --dev",
+    "test:browser": "npm run build && node test/browser.mjs",
+    "import-pack": "node tools/import-pack.mjs",
+    "prepare-assets": "node tools/prepare.mjs && node tools/room.mjs && node tools/portraits.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "engines": {
+    "node": ">=22.14"
+  },
+  "dependencies": {
+    "@discord/embedded-app-sdk": "^2.5.0",
+    "@fontsource/mitr": "^6.0.1",
+    "compression": "^1.8.2",
+    "express": "^5.3.0",
+    "fflate": "^0.8.4",
+    "sharp": "^0.35.6",
+    "three": "^0.188.0",
+    "ws": "^8.23.4",
+    "yauzl": "^3.4.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "meshoptimizer": "^1.3.0",
+    "playwright": "^1.66.1",
+    "vite": "^6.4.6"
+  },
+  "private": true
+}

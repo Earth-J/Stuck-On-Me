@@ -1,0 +1,428 @@
+/* A second sheet of felt sits on the existing paper dialog. */
+dialog.workshop {
+  background-size: 104% 105.5%;
+  width: min(1040px, calc(96vw - var(--sail) - var(--sair)));
+  height: min(720px, calc(94dvh - var(--sait) - var(--saib)));
+  max-width: none;
+  padding: clamp(14px, 2.7vh, 26px) clamp(18px, 2.3vw, 34px);
+  overflow: hidden;
+  font-size: clamp(14px, 1.4vw, 17px);
+  --ws-gap: clamp(8px, 1.55vh, 16px);
+}
+dialog.workshop[open],
+.ws-sidebar,
+.ws-panel,
+#ws-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  gap: var(--ws-gap);
+}
+.ws-head,
+.ws-title,
+.ws-pager,
+.ws-foot,
+.ws-tabs,
+.ws-files,
+.ws-prompt > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ws-head h3 {
+  margin-right: auto;
+  font-size: clamp(21px, 3vw, 34px);
+  font-weight: 500;
+  line-height: 1;
+}
+.ws-head h3 .glyph {
+  transform: rotate(-10deg);
+}
+.workshop .ws-soft,
+.workshop .ws-action,
+.workshop .ws-steam,
+.workshop .ws-tabs button {
+  color: var(--ink);
+  font-weight: 500;
+  padding: 6px 16px 9px;
+  min-height: 44px;
+  background: transparent url(/ui/Felt_Slab_Cream.webp) center/110% 136% no-repeat;
+  white-space: nowrap;
+}
+.workshop .ws-steam {
+  gap: 0.28em;
+  font-size: 1.1em;
+}
+.workshop .ws-action,
+.workshop .ws-tabs [aria-pressed='true'] {
+  background-image: url(/ui/Felt_Slab_Sun.webp);
+}
+.workshop .ws-active {
+  background-image: url(/ui/Felt_Slab_Leaf.webp);
+  color: #fff7de;
+}
+.ws-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 32% minmax(0, 1fr);
+  gap: clamp(10px, 2vw, 24px);
+}
+.ws-sidebar {
+  gap: 8px;
+}
+.ws-search {
+  position: relative;
+}
+.ws-search .glyph {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+#ws-search {
+  padding: 8px 14px 10px 46px;
+  font-size: 16px;
+  min-height: 44px;
+}
+#ws-search::placeholder {
+  color: #795938;
+}
+.ws-tabs {
+  gap: 3px;
+}
+.workshop .ws-tabs button {
+  min-height: 38px;
+  flex: 1;
+  padding-inline: 5px;
+  font-size: 0.92em;
+}
+.workshop .ws-tabs button:last-child {
+  flex: none;
+  width: 19%;
+}
+.ws-list,
+.ws-import {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #986239 #5930131a;
+  padding: 3px 6px 6px 2px;
+}
+.ws-list {
+  flex: 1;
+}
+.ws-item {
+  text-align: left;
+  width: 100%;
+  padding: 9px 12px;
+  gap: 12px;
+  margin-bottom: 5px;
+  border-radius: 12px;
+  background: #82410f0c;
+}
+.ws-item:hover {
+  background-color: #f4ce88;
+}
+.ws-item.chosen {
+  background: url(/ui/Felt_Slab_Sun.webp) center/108% 133% no-repeat;
+}
+.ws-item .art {
+  width: clamp(36px, 6vh, 50px);
+  aspect-ratio: 1;
+  padding: 2px;
+  background: #fffae7;
+  border-radius: 4px;
+  box-shadow: 0 2px 2px #60311038;
+  transform: rotate(-5deg);
+}
+.ws-item span:not(.glyph) {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.ws-item small {
+  color: #764824;
+  margin-top: 2px;
+}
+.ws-item .Check {
+  color: #256137;
+}
+.ws-item .StarFill {
+  color: #a9530e;
+}
+.ws-panel {
+  color: #fff1d0;
+  padding: clamp(16px, 3vh, 28px) clamp(16px, 2.2vw, 30px);
+  background: url(/ui/Felt_Panel_Walnut.webp) center/104.5% 105.5% no-repeat;
+}
+#ws-content {
+  flex: 1;
+}
+.ws-title > div {
+  flex: 1;
+  min-width: 0;
+}
+.ws-title strong {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 1.44em;
+  line-height: 1.28;
+}
+.ws-title small {
+  color: #ffd892;
+}
+.ws-title .StarFill {
+  color: #bb5e12;
+}
+.ws-grid {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: clamp(6px, 1.4vh, 14px);
+  touch-action: pan-y;
+}
+.ws-grid p {
+  grid-column: 1/-1;
+  text-align: center;
+}
+.ws-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  gap: 0;
+  overflow: hidden;
+  padding: 6% 4% 4%;
+  color: var(--ink);
+  border-radius: 6px;
+  box-shadow: 0 3px 3px #33140570;
+  background: #fff7dd url(/ui/Paper.webp) center/cover;
+}
+.ws-grid .ws-detail {
+  grid-area: 1 / 1 / -1 / -1;
+  flex-direction: column;
+  min-height: 0;
+  color: var(--cream);
+}
+.ws-detail .art {
+  flex: 1;
+  min-height: 0;
+  max-width: 76%;
+  object-fit: contain;
+  background: #fff7dd;
+  border-radius: 6px;
+  padding: 4px;
+}
+.ws-detail span {
+  font-size: 1.2em;
+  overflow-wrap: anywhere;
+}
+.ws-card .art {
+  object-fit: contain;
+  min-height: 0;
+  flex: 1;
+  width: 100%;
+}
+.ws-card span {
+  text-align: center;
+  white-space: nowrap;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  flex: none;
+  font-size: clamp(12px, 1.7vh, 16px);
+}
+.ws-pager span {
+  min-width: 4em;
+  text-align: center;
+  font-size: 1.12em;
+}
+.ws-foot {
+  justify-content: space-between;
+}
+.ws-foot .ws-action {
+  min-width: 36%;
+  font-size: 1.08em;
+}
+.ws-foot .round:disabled,
+.ws-import button:disabled {
+  opacity: 0.45;
+}
+.ws-import {
+  margin-block: auto;
+  scrollbar-color: #ffa938 #fff1e626;
+  padding-inline: 7px;
+}
+.ws-import p {
+  font-size: 0.93em;
+}
+.ws-import code {
+  font-size: 0.89em;
+  color: #ffd485;
+  overflow-wrap: anywhere;
+}
+.ws-import small {
+  margin-block: 9px;
+  overflow-wrap: anywhere;
+}
+.ws-files,
+.ws-prompt > div {
+  flex-wrap: wrap;
+}
+.ws-prompt {
+  margin: auto;
+  text-align: center;
+}
+.ws-prompt > div {
+  justify-content: center;
+}
+#ws-status {
+  color: #ffdc87;
+  overflow-wrap: anywhere;
+  font-size: 0.9em;
+}
+#ws-status:empty {
+  display: none;
+}
+.settings .deck-btn > span:not(.glyph) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+@media (max-width: 1000px) {
+  .tools .workshop-btn span:not(.glyph) {
+    display: none;
+  }
+  .tools .workshop-btn {
+    width: 44px;
+  }
+}
+@media (min-width: 700px) and (max-width: 1000px) {
+  .immersive .tools button.workshop-btn span:not(.glyph) {
+    display: inline;
+  }
+  .immersive .tools .workshop-btn {
+    width: auto;
+  }
+}
+@media (max-height: 550px), (max-width: 740px) {
+  dialog.workshop {
+    --ws-gap: 6px;
+    padding: 10px 16px 14px;
+  }
+  .ws-head,
+  .ws-title,
+  .ws-pager,
+  .ws-foot,
+  .ws-files {
+    gap: 4px;
+  }
+  .ws-head h3 {
+    font-size: 21px;
+    gap: 4px;
+  }
+  .workshop .ws-soft,
+  .workshop .ws-action,
+  .workshop .ws-steam {
+    min-height: 38px;
+    padding: 4px 10px 7px;
+    font-size: 14px;
+  }
+  .ws-body {
+    gap: 8px;
+    grid-template-columns: 33% minmax(0, 1fr);
+  }
+  .ws-panel {
+    padding: 12px 14px;
+  }
+  .ws-title strong {
+    font-size: 1.2em;
+  }
+  .ws-head .ws-steam span:not(.glyph) {
+    display: none;
+  }
+  .ws-sidebar {
+    gap: 4px;
+  }
+  .ws-item {
+    padding: 6px 8px;
+    gap: 7px;
+    font-size: 13px;
+  }
+  .ws-item .art {
+    width: 32px;
+  }
+  #ws-search {
+    min-height: 37px;
+    padding-block: 4px;
+  }
+  .workshop .ws-tabs button {
+    min-height: 35px;
+    padding-block: 4px 7px;
+  }
+  .ws-list {
+    padding-right: 3px;
+  }
+  .ws-grid {
+    gap: 5px;
+  }
+  .ws-card {
+    padding: 3px;
+  }
+  .ws-pager span {
+    min-width: 3.3em;
+  }
+  .ws-import p {
+    margin-block: 5px;
+  }
+}
+@media (max-height: 550px) {
+  .ws-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 540px) {
+  .ws-head .ws-steam {
+    width: 38px;
+    font-size: 0;
+  }
+  .ws-head .ws-steam .glyph {
+    font-size: 17px;
+  }
+  .ws-head h3 {
+    font-size: 18px;
+  }
+  .ws-head h3 .glyph {
+    display: none;
+  }
+  .ws-head .ws-action {
+    padding-inline: 8px;
+  }
+  .ws-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: 32% minmax(0, 1fr);
+  }
+  .ws-panel {
+    padding: 12px;
+  }
+  .ws-pager {
+    gap: 1px;
+  }
+  .ws-hint {
+    font-size: 12px;
+    text-align: right;
+  }
+  .ws-foot .ws-action {
+    font-size: 13px;
+  }
+  .ws-item {
+    margin-bottom: 2px;
+  }
+}
