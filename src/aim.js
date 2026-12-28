@@ -1,5 +1,5 @@
 // Keep the input surface separate from the transient DOM that is rebuilt on turns.
-export function tableInput(canvas, { look, center, zoom, notify }) {
+export function tableInput(canvas, { look, center, zoom, notify, sensitivity }) {
   const body = document.body
   const app = document.getElementById('app')
   const modal = document.getElementById('modal')
@@ -24,6 +24,10 @@ export function tableInput(canvas, { look, center, zoom, notify }) {
     (navigator.maxTouchPoints > 1 && /Mac|iPad/.test(navigator.platform))
   let usingTouch = touch.matches || mobile
   const dragLimit = 6
+  function pan(x, y, drag) {
+    const gain = sensitivity()
+    look(x * gain, y * gain, drag)
+  }
   let magnification = 1
   function changeZoom(value) {
     magnification = Math.max(1, Math.min(2.5, value))
@@ -146,13 +150,13 @@ export function tableInput(canvas, { look, center, zoom, notify }) {
     if (!aiming() || !enabled()) return
     const x = e.clientX,
       y = e.clientY
-    if (locked()) look(e.movementX, e.movementY, false)
+    if (locked()) pan(e.movementX, e.movementY, false)
     else {
       const dx = e.movementX || (lastX != null ? x - lastX : 0)
       const dy = e.movementY || (lastY != null ? y - lastY : 0)
       lastX = x
       lastY = y
-      look(dx, dy, false)
+      pan(dx, dy, false)
       edgeX = x < 20 ? -1 : x > innerWidth - 20 ? 1 : 0
       edgeY = y < 20 ? -1 : y > innerHeight - 20 ? 1 : 0
     }
@@ -210,7 +214,7 @@ export function tableInput(canvas, { look, center, zoom, notify }) {
     f.moving = true
     f.x = x
     f.y = y
-    look(-dx, -dy, true)
+    pan(-dx, -dy, true)
   }
   function endFinger(source, id, x, y, cancel) {
     const f = finger
@@ -306,7 +310,7 @@ export function tableInput(canvas, { look, center, zoom, notify }) {
         drag.swept.add(tile)
         if (tile.classList.contains('down') !== drag.down) tile.click()
       }
-    } else look(-dx, -dy, true)
+    } else pan(-dx, -dy, true)
   })
   window.addEventListener('pointerup', (e) => {
     if (drag?.id !== e.pointerId) return
@@ -393,7 +397,7 @@ export function tableInput(canvas, { look, center, zoom, notify }) {
     tick(dt) {
       if (latch && !locked() && (edgeX || edgeY) && enabled()) {
         const speed = (Math.min(dt, 36) * innerHeight) / 850
-        look(edgeX * speed, edgeY * speed, true)
+        pan(edgeX * speed, edgeY * speed, true)
       }
     },
   }

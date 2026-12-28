@@ -85,6 +85,7 @@ export function bar(leading, sound, extra = '') {
     leading +
     '<div class="tools">' +
     extra +
+    iconBtn('preferences', 'Settings2', 'ตั้งค่า') +
     act('how', i('BookOpen') + '<span>วิธีเล่น</span>', 'help', 'aria-label="วิธีเล่น"') +
     iconBtn('sound', sound ? 'Volume2' : 'VolumeX', sound ? 'ปิดเสียง' : 'เปิดเสียง') +
     '</div></header>'
@@ -113,7 +114,7 @@ export function home(profile, sound, embedded) {
     '</div></div>' +
     '<nav>' +
     (embedded
-      ? menuButton('discord', 'Users', 'กลับเข้าโต๊ะ Discord', 'yellow')
+      ? menuButton('discord', 'Play', 'เริ่มเกม', 'yellow')
       : menuButton('create', 'Plus', 'สร้างห้อง', 'yellow') +
         menuButton('join', 'DoorOpen', 'เข้าร่วมห้อง', 'cream')) +
     menuButton('solo', 'Bot', 'เล่นกับบอท', 'mint') +
@@ -127,7 +128,7 @@ export function how() {
       [
         '48735c4fae',
         'ดูการ์ดของเพื่อน',
-        'เลื่อนเมาส์เพื่อเล็ง กด L เพื่อล็อกเมาส์ กด Esc เพื่อใช้เมนู หมุนหรือกดลูกกลิ้งเพื่อซูม บนจอสัมผัสให้ลากฝั่งขวาเพื่อหันกล้อง แตะสั้น ๆ ฝั่งขวาเพื่อเลือกที่เป้า ใช้แถบซ้ายเพื่อซูม',
+        'เลื่อนเมาส์เพื่อเล็ง กด L เพื่อล็อกเมาส์ กด Esc เพื่อใช้เมนู หมุนหรือกดลูกกลิ้งเพื่อซูม บนจอสัมผัสให้ลากฝั่งขวาเพื่อหันกล้อง แตะสั้น ๆ ฝั่งขวาเพื่อเลือกที่เป้า ใช้แถบซ้ายเพื่อซูม ปรับความไวได้ที่ปุ่มเฟือง',
       ],
       [
         'f12958816a',
@@ -357,7 +358,7 @@ export function play(s, sound, selecting) {
     '</div>'
   if (s.dealAt != null) {
     return (
-      bar(head, sound, s.host === s.me ? iconBtn('reset', 'Settings2', 'กลับห้องรอ') : '') +
+      bar(head, sound) +
       '<section class="play opening">' +
       stage +
       '<div class="turn" role="status"><b>แจกการ์ด</b><div class="question"><span>' +
@@ -473,7 +474,7 @@ export function play(s, sound, selecting) {
               )
             : '<b>คว่ำการ์ดที่ตัดออกได้เลย</b>')
   return (
-    bar(head, sound, s.host === s.me ? iconBtn('reset', 'Settings2', 'กลับห้องรอ') : '') +
+    bar(head, sound) +
     '<section class="play">' +
     stage +
     (show ? revealHud(s, asker, mine) : turn) +

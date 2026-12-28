@@ -177,50 +177,74 @@ function disposeBatch(group) {
   })
   group.clear()
 }
-function cardMap(key, name, num = 0) {
-  const tag = 'face/' + key + '/' + num
+// Keep the same 256 x 320 artwork per card. The rack shares one texture,
+// while the forehead cards are separate because they have a different layout.
+const faceW = 256,
+  faceH = 320,
+  faceCols = 6
+function faceTexture(tag, cards, rack) {
   if (maps.has(tag)) return maps.get(tag)
   const c = document.createElement('canvas')
-  c.width = 256
-  c.height = 320
+  const cols = rack ? faceCols : 1
+  c.width = faceW * cols
+  c.height = faceH * Math.ceil(cards.length / cols)
   const ctx = c.getContext('2d')
   const t = new T.CanvasTexture(c)
   t.colorSpace = T.SRGBColorSpace
   t.anisotropy = 4
-  const bg = () => {
-    ctx.fillStyle = '#69381c'
-    ctx.fillRect(0, 0, 256, 320)
-    ctx.fillStyle = '#fff5d9'
-    ctx.fillRect(5, 5, 246, 310)
-  }
-  bg()
-  const img = new Image()
-  img.onload = () => {
-    if (maps.get(tag) !== t) return
-    bg()
-    // The near rack is viewed from above, so its faces are foreshortened.
-    if (num) ctx.drawImage(img, 52, 10, 152, 207)
-    else ctx.drawImage(img, 19, 18, 218, 218)
-    ctx.fillStyle = '#321509'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.font = '500 37px Mitr, sans-serif'
-    ctx.fillText(name, 128, num ? 271 : 275, num ? 188 : 225)
-    if (num) {
-      ctx.fillStyle = '#653622'
-      ctx.beginPath()
-      ctx.arc(29, 29, 22, 0, pi * 2)
-      ctx.fill()
-      ctx.fillStyle = '#fff5d9'
-      ctx.font = '600 26px Mitr,sans-serif'
-      ctx.fillText(num, 29, 31)
-    }
-    t.needsUpdate = true
-  }
-  img.src = '/cards/' + key + '.webp'
   maps.set(tag, t)
+  let remaining = cards.length,
+    scheduled
+  function flush() {
+    scheduled = null
+    if (maps.get(tag) === t) t.needsUpdate = true
+  }
+  cards.forEach(({ key, name }, index) => {
+    const x = (index % cols) * faceW,
+      y = Math.floor(index / cols) * faceH
+    ctx.fillStyle = '#69381c'
+    ctx.fillRect(x, y, faceW, faceH)
+    ctx.fillStyle = '#fff5d9'
+    ctx.fillRect(x + 5, y + 5, 246, 310)
+    const img = new Image()
+    img.onload = img.onerror = () => {
+      if (maps.get(tag) !== t) return
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.beginPath()
+      ctx.rect(0, 0, faceW, faceH)
+      ctx.clip()
+      if (img.naturalWidth) {
+        if (rack) ctx.drawImage(img, 52, 10, 152, 207)
+        else ctx.drawImage(img, 19, 18, 218, 218)
+      }
+      ctx.fillStyle = '#321509'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.font = '500 37px Mitr, sans-serif'
+      ctx.fillText(name, 128, rack ? 271 : 275, rack ? 188 : 225)
+      if (rack) {
+        ctx.fillStyle = '#653622'
+        ctx.beginPath()
+        ctx.arc(29, 29, 22, 0, pi * 2)
+        ctx.fill()
+        ctx.fillStyle = '#fff5d9'
+        ctx.font = '600 26px Mitr,sans-serif'
+        ctx.fillText(index + 1, 29, 31)
+      }
+      ctx.restore()
+      // Coalesce image loads, but don't wait indefinitely for one slow asset.
+      if (--remaining === 0) {
+        clearTimeout(scheduled)
+        flush()
+      } else scheduled ??= setTimeout(flush, 180)
+    }
+    img.src = '/cards/' + key + '.webp'
+  })
   return t
 }
+const cardMap = (key, name) => faceTexture('face/' + key, [{ key, name }], false)
+
 function clearCardTextures() {
   for (const [tag, t] of maps)
     if (tag.startsWith('face/')) {
@@ -252,10 +276,11 @@ function backs(highlight = false) {
     256,
   )
 }
+// Invisible planes keep Three's existing ray tests and per-card hinges.
+const hitPlane = new T.MeshBasicMaterial({ visible: false })
 function hingedCard(group, card, index, x, y, z, width, height) {
   const pivot = add(group, new T.Group(), x, y, z)
-  const mat = paint(0xfffcf0, cardMap(card.key, card.name, index + 1), true)
-  const front = panel(pivot, mat, 0, height * 0.5, 0, width, height)
+  const front = panel(pivot, hitPlane, 0, height * 0.5, 0, width, height)
   const back = panel(pivot, paint(0xffdbac, backs()), 0, height * 0.5, -0.001, width, height)
   back.rotation.y = pi
   front.renderOrder = back.renderOrder = -2
@@ -269,8 +294,61 @@ function hingedCard(group, card, index, x, y, z, width, height) {
     key: card.key,
     height,
     width,
-    face: mat,
+    index,
     name: card.name,
+  }
+}
+// All visible card fronts use one draw. Only a deal or moving hinge
+// changes vertex positions. Panning the camera never uploads this buffer.
+function rackFaces(group, deck) {
+  const positions = new T.BufferAttribute(new Float32Array(deck.length * 12), 3)
+  const colors = new T.BufferAttribute(new Float32Array(deck.length * 12).fill(1), 3)
+  const uv = new T.BufferAttribute(new Float32Array(deck.length * 8), 2)
+  const indices = []
+  const rows = Math.ceil(deck.length / faceCols)
+  for (let i = 0; i < deck.length; i++) {
+    const left = i % faceCols
+    const bottom = rows - 1 - Math.floor(i / faceCols)
+    for (let j = 0; j < 4; j++)
+      uv.setXY(
+        i * 4 + j,
+        (left + plane.attributes.uv.getX(j)) / faceCols,
+        (bottom + plane.attributes.uv.getY(j)) / rows,
+      )
+    for (const n of plane.index.array) indices.push(i * 4 + n)
+  }
+  const geometry = new T.BufferGeometry()
+  geometry.setIndex(indices)
+  geometry.setAttribute('position', positions.setUsage(T.DynamicDrawUsage))
+  geometry.setAttribute('uv', uv)
+  geometry.setAttribute('color', colors)
+  const material = paint(0xffffff, faceTexture('face/rack', deck, true), true)
+  material.vertexColors = true
+  const mesh = add(group, new T.Mesh(geometry, material))
+  mesh.userData.batched = true
+  mesh.renderOrder = -2
+  mesh.frustumCulled = false
+  const matrix = new T.Matrix4(),
+    point = new T.Vector3(),
+    tint = new T.Color()
+  return {
+    tint(card, color) {
+      if (card.tint === color) return
+      const index = card.index
+      card.tint = color
+      tint.set(color)
+      for (let j = 0; j < 4; j++) colors.setXYZ(index * 4 + j, tint.r, tint.g, tint.b)
+      colors.needsUpdate = true
+    },
+    place({ index, pivot, front }) {
+      pivot.updateMatrix()
+      matrix.multiplyMatrices(pivot.matrix, front.matrix)
+      for (let j = 0; j < 4; j++) {
+        point.fromBufferAttribute(plane.attributes.position, j).applyMatrix4(matrix)
+        positions.setXYZ(index * 4 + j, point.x, point.y, point.z)
+      }
+      positions.needsUpdate = true
+    },
   }
 }
 function rack(group, rows, cols, width, depth, rise, filled) {
@@ -507,7 +585,7 @@ async function room(scene) {
   return { desk, prop, arrow, deskLamp }
 }
 
-export function initStage(canvas, sendPose, speakers, notify) {
+export function initStage(canvas, sendPose, speakers, notify, sensitivity = () => 1) {
   const ctx = canvas.getContext('webgl2', {
     alpha: false,
     antialias: true,
@@ -567,6 +645,7 @@ export function initStage(canvas, sendPose, speakers, notify) {
     deck = [],
     actors = [],
     builtFor,
+    faces,
     tiles = [],
     current,
     signature = '',
@@ -585,6 +664,7 @@ export function initStage(canvas, sendPose, speakers, notify) {
     zoom = 1,
     targetZoom = 1
   const input = tableInput(canvas, {
+    sensitivity,
     center,
     notify,
     zoom(value) {
@@ -601,21 +681,19 @@ export function initStage(canvas, sendPose, speakers, notify) {
   type.font = '500 100px Mitr, sans-serif'
   // Keep the live caption in screen pixels. Its anchor is the lower edge of
   // the projected card, not the centre of the (larger) tap rectangle.
-  function placeName(tile, a, b, c, d, x1, y1, y2) {
+  function placeTile(tile, a, b, c, d, x1, y1, x2, y2) {
     const width = c.x - a.x
     const height = y2 - y1
+    const boxWidth = x2 - x1
+    const boxHeight = Math.max(15, height)
     const readable =
-      !me.guessing &&
-      !me.event &&
-      Math.abs(wrap(turn)) < 0.85 &&
-      width >= 26 &&
-      height >= 26 &&
-      a.front &&
-      c.front &&
-      x1 < w &&
-      c.x > 0 &&
-      y1 < h &&
-      y2 > 0
+      !me.guessing && !me.event && Math.abs(wrap(turn)) < 0.85 && width >= 26 && height >= 26
+    Object.assign(tile.el.style, {
+      left: x1 + 'px',
+      top: y1 + 'px',
+      width: boxWidth + 'px',
+      height: boxHeight + 'px',
+    })
     tile.el.classList.toggle('captioned', readable)
     if (!readable) return
     const label = tile.label
@@ -696,7 +774,53 @@ export function initStage(canvas, sendPose, speakers, notify) {
       front: projected.z >= -1 && projected.z < 1,
     }
   }
-  function placeControls() {
+  const rackClip = new T.Matrix4()
+  const corners = Array.from({ length: 4 }, () => new T.Vector3())
+  function corner(index, x, y, z) {
+    const v = corners[index].set(x, y, z).applyMatrix4(rackClip)
+    v.x = ((v.x + 1) * w) / 2
+    v.y = ((1 - v.y) * h) / 2
+    v.front = v.z >= -1 && v.z < 1
+    return v
+  }
+  // Free look rotates around a fixed eye. Every card therefore has the
+  // same screen-to-screen projection, even though the rows differ in depth.
+  // Reuse one composited layer during a swipe, re-typeset at rest or after
+  // a large turn or zoom. The hit test still uses the current 3D camera.
+  const screen = new T.Matrix4(),
+    fromBase = new T.Matrix4(),
+    delta = new T.Matrix4()
+  let baseBoard, baseYaw, basePitch, baseZoom
+  function moveBoard(board, moving) {
+    if (!board || !document.body.classList.contains('touch-look')) {
+      if (baseBoard) baseBoard.style.transform = ''
+      baseBoard = null
+      return false
+    }
+    screen.set(w / 2, 0, 0, w / 2, 0, -h / 2, 0, h / 2, 0, 0, 1, 0, 0, 0, 0, 1).multiply(rackClip)
+    if (
+      !moving ||
+      board !== baseBoard ||
+      Math.abs(zoom / baseZoom - 1) > 0.17 ||
+      Math.max(Math.abs(turn - baseYaw), Math.abs(pitch - basePitch)) * zoom > 0.2 ||
+      Math.abs(wrap(turn)) < 0.85 !== Math.abs(wrap(baseYaw)) < 0.85
+    ) {
+      board.style.transform = ''
+      baseBoard = board
+      baseYaw = turn
+      basePitch = pitch
+      baseZoom = zoom
+      fromBase.copy(screen).invert()
+      return false
+    }
+    const m = delta.multiplyMatrices(screen, fromBase).elements
+    // DOM points are at z=0. Keep their CSS stacking order, including the reticle.
+    m[2] = m[6] = m[8] = m[9] = m[11] = m[14] = 0
+    m[10] = 1
+    board.style.transform = 'matrix3d(' + m.join(',') + ')'
+    return true
+  }
+  function placeControls(moving = false) {
     if (mode !== 'play' || me.guessing || me.event || me.dealAt != null) return
     dismissName()
     camera.updateMatrixWorld()
@@ -705,46 +829,59 @@ export function initStage(canvas, sendPose, speakers, notify) {
       const p = rectFor(b.socket, 0, 0.033, 0)
       const edge = rectFor(b.socket, 0.052, 0.033, 0)
       const radius = Math.max(21, Math.abs(edge.x - p.x))
-      Object.assign(b.el.style, {
-        left: p.x - radius + 'px',
-        top: p.y - radius + 'px',
-        width: radius * 2 + 'px',
-        height: radius * 2 + 'px',
-        visibility: p.front && p.y < h && p.x > 0 && p.x < w ? 'visible' : 'hidden',
-      })
+      const visible = p.front && p.y < h && p.x > 0 && p.x < w
+      b.el.style.visibility = visible ? 'visible' : 'hidden'
+      if (visible)
+        b.el.style.transform =
+          'translate(' + (p.x - 21) + 'px,' + (p.y - 21) + 'px) scale(' + radius / 21 + ')'
     }
+    rackClip
+      .multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+      .multiply(rackGroup.matrixWorld)
+    const sliding = moveBoard(tiles[0]?.el?.parentElement, moving)
+    const margin = baseBoard ? h * 0.28 : 0
     for (const t of tiles) {
       if (!t.el) continue
       const { pivot, height, width } = t
       // Keep the original slot tappable when a folded card is behind the next row.
-      const top = (x) =>
-        rectFor(
-          rackGroup,
-          pivot.position.x + x,
-          pivot.position.y + height * 0.998,
-          pivot.position.z - height * 0.065,
-        )
-      const a = rectFor(pivot, -width / 2, 0, 0),
-        b = top(width / 2)
-      const c = rectFor(pivot, width / 2, 0, 0),
-        d = top(-width / 2)
+      const { x, y, z } = pivot.position
+      const left = x - width / 2,
+        right = x + width / 2
+      const top = y + height * 0.998,
+        far = z - height * 0.065
+      const a = corner(0, left, y, z),
+        b = corner(1, right, top, far)
+      const c = corner(2, right, y, z),
+        d = corner(3, left, top, far)
       const x1 = Math.floor(Math.min(a.x, b.x, c.x, d.x)),
         x2 = Math.ceil(Math.max(a.x, b.x, c.x, d.x))
       const y1 = Math.floor(Math.min(a.y, b.y, c.y, d.y)),
         y2 = Math.ceil(Math.max(a.y, b.y, c.y, d.y))
-      // Avoid reflow for labels that are outside the lens (especially at 2.5x).
+      t.underReticle =
+        a.front &&
+        b.front &&
+        c.front &&
+        d.front &&
+        x1 <= w / 2 &&
+        x2 >= w / 2 &&
+        y1 <= h / 2 &&
+        y2 >= h / 2
+      if (sliding) continue
+      // Lay out a narrow margin beyond the viewport before the next swipe.
       const visible =
-        a.front && b.front && c.front && d.front && x1 < w && x2 > 0 && y1 < h && y2 > 0
-      t.el.style.visibility = visible ? 'visible' : 'hidden'
-      t.underReticle = visible && x1 <= w / 2 && x2 >= w / 2 && y1 <= h / 2 && y2 >= h / 2
-      if (!visible) continue
-      Object.assign(t.el.style, {
-        left: x1 + 'px',
-        top: y1 + 'px',
-        width: x2 - x1 + 'px',
-        height: Math.max(15, y2 - y1) + 'px',
-      })
-      placeName(t, a, b, c, d, x1, y1, y2)
+        a.front &&
+        b.front &&
+        c.front &&
+        d.front &&
+        x1 < w + margin &&
+        x2 > -margin &&
+        y1 < h + margin &&
+        y2 > -margin
+      if (visible !== t.onScreen) {
+        t.onScreen = visible
+        t.el.style.visibility = visible ? 'visible' : 'hidden'
+      }
+      if (visible) placeTile(t, a, b, c, d, x1, y1, x2, y2)
     }
     const edges = { left: [], right: [], top: [], bottom: [] }
     const names = []
@@ -765,11 +902,8 @@ export function initStage(canvas, sendPose, speakers, notify) {
         const x = clamp(p.x, size * 0.5, w - size * 0.5)
         names.push({ x, y: p.y, size })
         if (a.label.dataset.edge) delete a.label.dataset.edge
-        Object.assign(a.label.style, {
-          width: size + 'px',
-          left: x + 'px',
-          top: p.y + 'px',
-        })
+        a.label.style.width = size + 'px'
+        a.label.style.translate = x + 'px ' + p.y + 'px'
       }
     }
     // Keep seat order stable, with the nearest off-screen neighbor first.
@@ -807,7 +941,8 @@ export function initStage(canvas, sendPose, speakers, notify) {
         if (a.label.dataset.edge !== side) a.label.dataset.edge = side
         const x = rail ? xRail : w / 2 + ((i - (n - 1) / 2) * span) / n
         const y = rail ? start + i * spacing : h * (side === 'top' ? 0.243 : 0.76)
-        Object.assign(a.label.style, { width: width + 'px', left: x + 'px', top: y + 'px' })
+        a.label.style.width = width + 'px'
+        a.label.style.translate = x + 'px ' + y + 'px'
       })
     }
   }
@@ -939,6 +1074,7 @@ export function initStage(canvas, sendPose, speakers, notify) {
     }
     disposeBatch(rackGroup)
     tiles = []
+    faces = null
     renderedTiles = tileState = null
     const title = mode === 'home'
     set.desk.visible = !title
@@ -1030,7 +1166,8 @@ export function initStage(canvas, sendPose, speakers, notify) {
       batch(rackGroup)
       freezeLocal(rackGroup)
       const targets = current.querySelectorAll('.tile')
-      if (mode === 'play')
+      if (mode === 'play') {
+        faces = rackFaces(rackGroup, deck)
         deck.forEach((card, j) => {
           const r = Math.floor(j / cols),
             col = j % cols
@@ -1052,6 +1189,7 @@ export function initStage(canvas, sendPose, speakers, notify) {
           t.label = t.el?.querySelector('.card-name')
           tiles.push(t)
         })
+      }
     }
     if (updateRails) {
       batch(rails)
@@ -1196,7 +1334,7 @@ export function initStage(canvas, sendPose, speakers, notify) {
       const resolved = mode === 'play' && own?.card && own.status !== 'playing'
       for (const card of tiles) {
         const solved = resolved && own.card === card.key
-        card.face.color.set(!resolved ? 0xfffcf0 : solved ? 0xa6f783 : 0x957f70)
+        faces.tint(card, !resolved ? 0xfffcf0 : solved ? 0xa6f783 : 0x957f70)
         card.dest = !solved && me.hidden.includes(card.key) ? pi / 2 : -0.065
       }
     }
@@ -1215,6 +1353,7 @@ export function initStage(canvas, sendPose, speakers, notify) {
         card.eyeZ = eyeZ
         card.eyeY = eyeY
       }
+      faces.place(card)
       // Dot eye-to-plane with the normal in rack space, including the YXZ
       // spin during flight. The reverse sits 1 mm behind the face.
       const { x, y } = pivot.rotation
@@ -1265,6 +1404,7 @@ export function initStage(canvas, sendPose, speakers, notify) {
       }
     })
   }
+  let settling = false
   function draw(time) {
     frame = 0
     if (!current || document.hidden || !set || blocked()) return
@@ -1293,7 +1433,8 @@ export function initStage(canvas, sendPose, speakers, notify) {
       for (const mesh of warmMeshes) mesh.frustumCulled = true
       warmMeshes.length = 0
       previewEmote(time)
-      if (moving) placeControls()
+      if (moving || settling) placeControls(moving)
+      settling = moving
       if (moving || aimDirty) {
         aimAtTable()
         aimDirty = false
@@ -1408,6 +1549,7 @@ export function initStage(canvas, sendPose, speakers, notify) {
   async function mount(el, state) {
     const serial = ++generation
     current = el
+    baseBoard = null
     const cinematic = !!(state?.guessing || state?.event)
     input.mount(el?.querySelector('.play'), cinematic || state?.dealAt != null)
     aimDirty = true
@@ -1554,6 +1696,7 @@ export function initStage(canvas, sendPose, speakers, notify) {
       tiles.forEach((t, i) => {
         t.back.material = t.normalBack
         t.el = elements[i]
+        t.onScreen = undefined
         t.label = t.el?.querySelector('.card-name')
       })
       for (const b of buttons) b.el = el.querySelector('[data-cap="' + b.key + '"]')

@@ -53,6 +53,9 @@ const save = (key, val) => {
   } catch {}
 }
 let profile = read('player', { name: 'ผู้เล่น' + Math.floor(100 + Math.random() * 900), look: 1 })
+const savedSpeed = read('look-speed', 100)
+let lookSpeed =
+  Number.isInteger(savedSpeed) && savedSpeed >= 25 && savedSpeed <= 250 ? savedSpeed : 100
 let sound = read('audio', true),
   state,
   packs = [],
@@ -141,7 +144,13 @@ canvas.className = 'room-canvas'
 canvas.setAttribute('aria-hidden', 'true')
 const stage = import('./stage.js')
   .then((mod) =>
-    mod.initStage(canvas, (yaw, pitch) => send({ type: 'pose', yaw, pitch }), speakers, toast),
+    mod.initStage(
+      canvas,
+      (yaw, pitch) => send({ type: 'pose', yaw, pitch }),
+      speakers,
+      toast,
+      () => lookSpeed / 100,
+    ),
   )
   .catch((err) => {
     console.warn('3D fallback', err)
@@ -302,6 +311,35 @@ function message(msg) {
 const send = connect(message, toast)
 const doAction = (type, value, key) => send({ type, value, key, turn: state?.turn })
 const enter = (type, code, pack) => send({ type, ...profile, code, pack })
+function preferences() {
+  const canReset = state?.phase === 'play' && state.host === state.me
+  dialog(
+    'ตั้งค่า',
+    '<div class="look-settings">' +
+      '<label for="look-speed">ความไวในการหมุนกล้อง <output for="look-speed"></output></label>' +
+      '<input id="look-speed" type="range" min="25" max="250" step="5" value="' +
+      lookSpeed +
+      '">' +
+      '<div class="speed-scale"><span>ช้า</span><span>เร็ว</span></div>' +
+      '<p>ใช้กับการลากนิ้วและเมาส์ บันทึกอัตโนมัติบนเครื่องนี้</p>' +
+      '<div class="actions">' +
+      act('defaultSpeed', 'คืนค่า 100%', 'primary cream') +
+      act('close', 'เรียบร้อย', 'primary yellow') +
+      '</div>' +
+      (canReset ? act('reset', i('Home') + ' กลับห้องรอ', 'help') : '') +
+      '</div>',
+  )
+  const slider = $('#look-speed')
+  const output = modal.querySelector('output')
+  const update = () => {
+    lookSpeed = slider.valueAsNumber
+    output.value = lookSpeed + '%'
+    slider.setAttribute('aria-valuetext', output.value)
+  }
+  slider.oninput = update
+  slider.onchange = () => save('look-speed', lookSpeed)
+  update()
+}
 function showProfile() {
   selectedLook = profile.look
   dialog(
@@ -407,9 +445,18 @@ document.addEventListener('click', async (ev) => {
   if (!btn || btn.disabled) return
   if (
     (state?.guessing || state?.event) &&
-    !['leave', 'exit', 'close', 'sound', 'reset', 'resetYes', 'how', 'scores'].includes(
-      btn.dataset.do,
-    )
+    ![
+      'leave',
+      'exit',
+      'close',
+      'sound',
+      'reset',
+      'resetYes',
+      'how',
+      'scores',
+      'preferences',
+      'defaultSpeed',
+    ].includes(btn.dataset.do)
   )
     return
   const [cmd, key, v] = btn.dataset.do.split(':')
@@ -436,6 +483,14 @@ document.addEventListener('click', async (ev) => {
       break
     case 'how':
       dialog('วิธีเล่น', how())
+      break
+    case 'preferences':
+      preferences()
+      break
+    case 'defaultSpeed':
+      $('#look-speed').value = '100'
+      $('#look-speed').dispatchEvent(new Event('input'))
+      save('look-speed', lookSpeed)
       break
     case 'profile':
       showProfile()
@@ -585,7 +640,7 @@ if (embedded) {
   Promise.race([identify(toast), timeout])
     .then((name) => {
       profile.name = name
-      enter('discord')
+      render()
     })
     .catch((err) => {
       app.innerHTML =

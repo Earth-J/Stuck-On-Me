@@ -1,3 +1,64 @@
+header .profile {
+  flex-shrink: 1;
+}
+dialog:has(.look-settings) {
+  padding-inline: clamp(22px, 5vw, 34px);
+}
+.look-settings label,
+.speed-scale {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.look-settings output {
+  min-width: 4.6em;
+  padding: 0.25em 0.65em;
+  text-align: center;
+  font-weight: 600;
+  background: url(/ui/Felt_Pill_Cream.webp) center/115% 135%;
+}
+#look-speed {
+  margin: 0;
+  padding: 0;
+  height: 42px;
+  background: none;
+  accent-color: #ad4f16;
+  cursor: pointer;
+  touch-action: none;
+}
+.speed-scale,
+.look-settings p {
+  font-size: 14px;
+  color: #72452f;
+}
+.look-settings p {
+  margin: 12px 0 4px;
+}
+.look-settings button {
+  font-size: clamp(14px, 2.5vh, 17px);
+  min-height: 44px;
+  margin: 8px 0;
+  padding: 6px 8px;
+}
+.look-settings .help {
+  display: flex;
+  margin: 6px auto 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+@media (max-height: 400px) {
+  dialog:has(.look-settings) .between {
+    margin-bottom: 4px;
+  }
+  .look-settings p {
+    margin-top: 6px;
+  }
+  .look-settings button {
+    margin-block: 3px;
+  }
+}
 /* Aiming and zoom share the same coordinate space as the camera. */
 .reticle,
 .zoom-rail {
@@ -89,8 +150,30 @@ html:has(body.immersive.free-look),
 .lock-denied .control-hint:after {
   content: 'ชิดขอบเพื่อหมุน · Esc เมนู';
 }
+.immersive .controls button[data-cap],
+.immersive .opponent {
+  left: 0;
+  top: 0;
+}
+.immersive .controls button[data-cap] {
+  width: 42px;
+  height: 42px;
+  transition: none;
+}
 .immersive .tile {
   contain: layout style size;
+}
+.immersive.touch-look .board {
+  display: block;
+  position: fixed;
+  inset: 0;
+  padding: 0;
+  transform-origin: top left;
+  pointer-events: none;
+  z-index: 2;
+}
+.immersive.touch-look .tile {
+  position: absolute;
 }
 .immersive .tile.aimed {
   outline: 2px solid #ffcf50;
