@@ -85,22 +85,21 @@
       <span>เกมนี้ไม่รองรับโทรศัพท์แนวตั้ง</span>
     </aside>
 
-    <main id="app">
-      <div class="splash" role="status" aria-label="กำลังโหลดเกม">
-        <img
-          src="/room/logo.webp"
-          alt="Stuck On Me"
-          width="850"
-          height="548"
-          fetchpriority="high"
-          draggable="false"
-        />
-        <div class="splash-credit" lang="en">
-          <span>Port by <b>Earth</b></span>
-        </div>
-        <div class="splash-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="splash" role="status" aria-label="กำลังโหลดเกม">
+      <img
+        src="/room/logo.webp"
+        alt="Stuck On Me"
+        width="850"
+        height="548"
+        fetchpriority="high"
+        draggable="false"
+      />
+      <div class="splash-credit" lang="en">
+        <span>Port by <b>Earth</b></span>
       </div>
-    </main>
+      <div class="splash-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+    </div>
+    <main id="app" inert></main>
     <dialog id="modal"></dialog>
     <div id="toast" role="status"></div>
     <script type="module" src="/src/main.js"></script>

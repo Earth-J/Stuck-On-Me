@@ -133,7 +133,41 @@ try {
       if (message.type === 'emote') peerEmotes.push(message)
     }),
   )
-  await a.goto(server.url)
+  if (!isWebKit) {
+    // Hold an off-screen character. The hero alone must not dismiss the splash.
+    const lastModel = Promise.withResolvers()
+    await a.route(
+      '**/friends/8.glb*',
+      async (route) => {
+        await lastModel.promise
+        await route.continue()
+      },
+      { times: 1 },
+    )
+    const request = a.waitForRequest('**/friends/8.glb*')
+    await a.goto(server.url, { waitUntil: 'domcontentloaded' })
+    await request
+    await a.waitForSelector('.splash:not(.leaving)')
+    assert.ok(await a.locator('#app').evaluate((el) => el.inert))
+    assert.equal(
+      await a.locator('.splash img').evaluate((img) => getComputedStyle(img).animationName),
+      'splash-float',
+    )
+    await a.evaluate(() => {
+      document.addEventListener('animationstart', (e) => {
+        if (e.animationName === 'splash-fade') {
+          window.readyOnFade =
+            !!document.querySelector('body.immersive .hero.ready') &&
+            document.querySelector('#app').inert
+        }
+      })
+    })
+    lastModel.resolve()
+  } else await a.goto(server.url)
+  await a.locator('.splash').waitFor({ state: 'detached' })
+  if (!isWebKit) assert.ok(await a.evaluate(() => window.readyOnFade))
+  assert.equal(await a.locator('#app').evaluate((el) => el.inert), false)
+  console.log('PASS splash waits for the cast and fades over the ready menu')
   await a.waitForSelector(isWebKit ? '.hero' : '.hero.ready', { state: 'attached' })
   await screens(a, 'home')
   await a.setViewportSize({ width: 1366, height: 768 })
@@ -508,9 +542,13 @@ try {
     // A small desktop window on a touchscreen PC still uses a fine pointer.
     await a.addInitScript(() => {
       Object.defineProperty(navigator, 'maxTouchPoints', { value: 10 })
+      // Playwright's own DOM queries can grant transient activation during
+      // the fade. Model a reload with no gesture until the real key press.
+      Object.defineProperty(navigator, 'userActivation', { value: { isActive: false } })
     })
     await a.reload()
     assert.equal(await a.locator('html.phone').count(), 0)
+    await a.locator('.splash').waitFor({ state: 'detached' })
     await a.waitForSelector('body.free-look.needs-lock .cast.ready', { state: 'attached' })
     assert.equal(await a.evaluate(() => !!document.pointerLockElement), false)
     await a.keyboard.press('KeyL')
@@ -631,8 +669,8 @@ try {
   assert.equal(await frame.locator('[data-do="discord"]').count(), 0)
   await host.locator('iframe').screenshot({ path: '.check/discord-splash.png' })
   configGate.resolve()
+  await splash.waitFor({ state: 'detached' })
   await frame.getByRole('button', { name: 'เริ่มเกม', exact: true }).waitFor()
-  assert.equal(await splash.count(), 0)
   console.log('PASS branded loading screen during Discord sign-in')
   await frame.getByText('Player100', { exact: true }).waitFor()
   assert.equal(connections, 0)

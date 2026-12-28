@@ -26,6 +26,7 @@ import { workshop } from './workshop.js'
 
 const $ = (s) => document.querySelector(s)
 const app = $('#app'),
+  splash = $('.splash'),
   modal = $('#modal')
 let manager
 modal.addEventListener('cancel', (event) => {
@@ -36,10 +37,20 @@ const upright = matchMedia('(orientation:portrait)')
 function updateOrientation() {
   const blocked = document.documentElement.classList.contains('phone') && upright.matches
   if (blocked && modal.open) close()
-  app.inert = blocked
+  app.inert = blocked || splash.isConnected
 }
 upright.addEventListener('change', updateOrientation)
 updateOrientation()
+async function revealMenu() {
+  if (!splash.isConnected || splash.classList.contains('leaving')) return
+  // Give the canvas a paint before fading. Only wait for the overlay's
+  // own animation, never its looping children. Reduced motion has no fade.
+  await new Promise(requestAnimationFrame)
+  splash.classList.add('leaving')
+  await Promise.allSettled(splash.getAnimations().map((animation) => animation.finished))
+  splash.remove()
+  updateOrientation()
+}
 const read = (key, fallback) => {
   try {
     return JSON.parse(localStorage.getItem(key)) ?? fallback
@@ -195,14 +206,23 @@ function render() {
   if ($('.tray')) $('.tray').scrollTop = previous
   const el = $('.stage')
   document.body.classList.toggle('selecting', selecting)
-  stage
-    .then((room) => room?.mount(el ? app : null, s))
+  const mounted = stage
+    .then((room) => {
+      if (!el || el.isConnected) return room?.mount(el ? app : null, s)
+    })
     .catch((err) => {
       console.warn('Using portraits', err)
       stage.then((room) => room?.release())
       document.body.classList.remove('immersive')
       el?.classList.remove('ready')
     })
+  if (splash.isConnected) {
+    // A saved browser session may replace the menu during startup.
+    const screen = app.firstElementChild
+    mounted.then(() => {
+      if (screen?.isConnected) revealMenu()
+    })
+  }
   count()
 }
 function updateBoard(next) {
@@ -636,7 +656,6 @@ fetch('/api/packs')
   })
   .catch(() => toast('โหลดสำรับไม่สำเร็จ'))
 if (embedded) {
-  // Keep the initial splash until the menu or the retry screen replaces it.
   const timeout = new Promise((_, reject) =>
     setTimeout(() => reject(Error('การเชื่อมต่อ Discord หมดเวลา')), 45000),
   )
@@ -653,5 +672,6 @@ if (embedded) {
         '</p>' +
         act('reload', 'ลองอีกครั้ง', 'primary yellow') +
         '</div>'
+      revealMenu()
     })
 } else render()

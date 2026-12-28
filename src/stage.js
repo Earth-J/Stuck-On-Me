@@ -11,6 +11,17 @@ import { envelope } from './deal.js'
 import { particles } from './reveal.js'
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+const shirtColors = [
+  '#DAAB37',
+  '#3B8D8B',
+  '#278D8B',
+  '#C63D2B',
+  '#4E6B8B',
+  '#EAE0CB',
+  '#E3AB38',
+  '#7F9E6A',
+]
+const titleCard = { key: 'f067a8bafc', name: 'เห็ด' }
 const models = new Map(),
   maps = new Map()
 function model(n) {
@@ -19,11 +30,7 @@ function model(n) {
       n,
       loader.loadAsync('/friends/' + n + '.glb?v=rig4').then((g) => {
         const body = g.scene.getObjectByName('body')
-        body.material.color.set(
-          ['#DAAB37', '#3B8D8B', '#278D8B', '#C63D2B', '#4E6B8B', '#EAE0CB', '#E3AB38', '#7F9E6A'][
-            n - 1
-          ],
-        )
+        body.material.color.set(shirtColors[n - 1])
         g.scene.traverse((o) => {
           if (o.isMesh) {
             const mat = o.material
@@ -123,16 +130,13 @@ const paint = (color, map, basic = false) => {
     )
   return materials.get(key)
 }
-const roomMap = (name) => {
-  const key = 'room/' + name
-  if (!maps.has(key)) {
-    const t = new T.TextureLoader().load('/room/' + name + '.webp')
-    t.colorSpace = T.SRGBColorSpace
-    t.wrapS = t.wrapT = T.RepeatWrapping
-    t.anisotropy = 4
-    maps.set(key, t)
-  }
-  return maps.get(key)
+const roomMap = (name) => maps.get('room/' + name)
+async function loadRoomMap(name) {
+  const t = await new T.TextureLoader().loadAsync('/room/' + name + '.webp')
+  t.colorSpace = T.SRGBColorSpace
+  t.wrapS = t.wrapT = T.RepeatWrapping
+  t.anisotropy = 4
+  maps.set('room/' + name, t)
 }
 function box(parent, mat, x, y, z, w, h, d) {
   const m = add(parent, new T.Mesh(cube, mat), x, y, z)
@@ -182,7 +186,7 @@ function disposeBatch(group) {
 const faceW = 256,
   faceH = 320,
   faceCols = 6
-function faceTexture(tag, cards, rack) {
+function faceTexture(tag, cards, rack, artwork) {
   if (maps.has(tag)) return maps.get(tag)
   const c = document.createElement('canvas')
   const cols = rack ? faceCols : 1
@@ -206,8 +210,8 @@ function faceTexture(tag, cards, rack) {
     ctx.fillRect(x, y, faceW, faceH)
     ctx.fillStyle = '#fff5d9'
     ctx.fillRect(x + 5, y + 5, 246, 310)
-    const img = new Image()
-    img.onload = img.onerror = () => {
+    const img = artwork || new Image()
+    const draw = () => {
       if (maps.get(tag) !== t) return
       ctx.save()
       ctx.translate(x, y)
@@ -239,11 +243,15 @@ function faceTexture(tag, cards, rack) {
         flush()
       } else scheduled ??= setTimeout(flush, 180)
     }
-    img.src = '/cards/' + key + '.webp'
+    if (artwork) draw()
+    else {
+      img.onload = img.onerror = draw
+      img.src = '/cards/' + key + '.webp'
+    }
   })
   return t
 }
-const cardMap = (key, name) => faceTexture('face/' + key, [{ key, name }], false)
+const cardMap = (key, name, artwork) => faceTexture('face/' + key, [{ key, name }], false, artwork)
 
 function clearCardTextures() {
   for (const [tag, t] of maps)
@@ -419,7 +427,11 @@ function opponentRack(rail, seats, size, playing, name, opening) {
   shadow(rail, 0, 0.002, 0.27, 1, 0.85)
 }
 async function room(scene) {
-  const propScene = (await loader.loadAsync('/room/props.glb?v=salon3')).scene
+  const [props] = await Promise.all([
+    loader.loadAsync('/room/props.glb?v=salon3'),
+    ...['wood', 'wall', 'cloth', 'pass', 'guess'].map(loadRoomMap),
+  ])
+  const propScene = props.scene
   function prop(g, name, x, y, z, rot = 0, scale = 1) {
     const template = propScene.getObjectByName(name)
     if (!template) return
@@ -585,7 +597,7 @@ async function room(scene) {
   return { desk, prop, arrow, deskLamp }
 }
 
-export function initStage(canvas, sendPose, speakers, notify, sensitivity = () => 1) {
+export async function initStage(canvas, sendPose, speakers, notify, sensitivity = () => 1) {
   const ctx = canvas.getContext('webgl2', {
     alpha: false,
     antialias: true,
@@ -602,13 +614,24 @@ export function initStage(canvas, sendPose, speakers, notify, sensitivity = () =
   const light = add(scene, new T.PointLight(0xffd289, 7.9, 5.6, 1.6), 0, 1.63, 0.05)
   const world = add(scene, new T.Group())
   const fill = add(world, new T.DirectionalLight(0xffdec7, 0.86), -1, 2, 2)
-  let opening
-  const table = Promise.all([room(world), envelope(loader, scene, backs()).catch(() => null)]).then(
-    ([context, pack]) => {
-      opening = pack
-      return context
-    },
-  )
+  // Load the cast in parallel with the room and Discord sign-in. Reuse the
+  // decoded models for subsequent seats, but only draw the current cast.
+  const [set, opening, titleArt] = await Promise.all([
+    room(world),
+    envelope(loader, scene, backs()).catch(() => null),
+    new T.ImageLoader().loadAsync('/cards/' + titleCard.key + '.webp').catch(() => null),
+    ...shirtColors.map((_, i) =>
+      model(i + 1).catch((err) => {
+        // A missing alternate outfit should not prevent the menu from opening.
+        models.delete(i + 1)
+        console.warn('Character preload failed', i + 1, err)
+      }),
+    ),
+  ])
+  let markRendered
+  const firstFrame = new Promise((resolve) => {
+    markRendered = resolve
+  })
   const cast = add(scene, new T.Group()),
     rails = add(scene, new T.Group()),
     rackGroup = add(scene, new T.Group())
@@ -638,8 +661,7 @@ export function initStage(canvas, sendPose, speakers, notify, sensitivity = () =
   const upright = matchMedia('(orientation:portrait)')
   const blocked = () => document.documentElement.classList.contains('phone') && upright.matches
   const coarse = matchMedia('(pointer:coarse)').matches
-  let set,
-    mode,
+  let mode,
     me,
     people = [],
     deck = [],
@@ -1054,7 +1076,7 @@ export function initStage(canvas, sendPose, speakers, notify, sensitivity = () =
     return portrait ? Math.min(0.88, (1.07 * w) / h) : Math.min(1.3, (0.79 * w) / h)
   }
   function layout() {
-    if (!set || !current || blocked()) return
+    if (!mode || !current || blocked()) return
     w = innerWidth
     h = innerHeight
     portrait = w / h < 1.02
@@ -1210,6 +1232,7 @@ export function initStage(canvas, sendPose, speakers, notify, sensitivity = () =
     placeControls()
     animateTable(performance.now(), 0.36)
     renderer.render(scene, camera)
+    markRendered()
     aimAtTable()
     start()
   }
@@ -1407,7 +1430,7 @@ export function initStage(canvas, sendPose, speakers, notify, sensitivity = () =
   let settling = false
   function draw(time) {
     frame = 0
-    if (!current || document.hidden || !set || blocked()) return
+    if (!current || document.hidden || !mode || blocked()) return
     const dt = time - last
     const moving =
       Math.abs(shift - turn) + Math.abs(tilt - pitch) + Math.abs(targetZoom - zoom) > 0.0001
@@ -1563,10 +1586,10 @@ export function initStage(canvas, sendPose, speakers, notify, sensitivity = () =
     const nextMode = state?.phase || 'home'
     const group =
       nextMode === 'home'
-        ? [{ id: 'hero', look: 2, seat: 0, yaw: 0, pitch: 0, card: 'f067a8bafc' }]
+        ? [{ id: 'hero', look: 2, seat: 0, yaw: 0, pitch: 0, card: titleCard.key }]
         : state.players.filter((p) => p.id !== state.me)
     if (nextMode === 'play') group.push(state.players.find((p) => p.id === state.me))
-    const nextDeck = state?.deck || [{ key: 'f067a8bafc', name: 'เห็ด' }]
+    const nextDeck = state?.deck || [titleCard]
     const key =
       nextMode +
       (state?.round ?? 0) +
@@ -1577,14 +1600,12 @@ export function initStage(canvas, sendPose, speakers, notify, sensitivity = () =
     const deal = nextMode === 'play' && (mode !== 'play' || state.round !== me?.round)
     const aim = nextMode === 'play' && (deal || state.turn !== me?.turn)
     if (signature !== key) {
-      const [models, context] = await Promise.all([
+      const [models] = await Promise.all([
         Promise.all(group.map((p) => model(p.look))),
-        table,
         document.fonts.load('500 32px Mitr', 'ภาษาไทย Aa'),
         document.fonts.load('600 26px Mitr', '0123456789'),
       ])
       if (serial !== generation) return
-      set = context
       // A player leaving rebuilds the cast without changing the board.
       const sameDeck =
         nextMode === 'play' &&
@@ -1617,7 +1638,10 @@ export function initStage(canvas, sendPose, speakers, notify, sensitivity = () =
         if (p.card || p.id === state?.me) {
           sticker = add(pivot, new T.Group())
           const data = deck.find((c) => c.key === p.card)
-          const m = paint(0xffedc2, data ? cardMap(data.key, data.name) : backs(), true)
+          const map = data
+            ? cardMap(data.key, data.name, mode === 'home' ? titleArt : null)
+            : backs()
+          const m = paint(0xffedc2, map, true)
           const high = [1, 3, 5, 7].includes(p.look)
           const sign = panel(
             sticker,
@@ -1707,6 +1731,8 @@ export function initStage(canvas, sendPose, speakers, notify, sensitivity = () =
       animateTable(performance.now(), 0.36)
       start()
     }
+    // On phones opened upright, layout waits for the first landscape resize.
+    return firstFrame
   }
   return { mount, ...controls }
 }
