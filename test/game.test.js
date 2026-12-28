@@ -205,11 +205,26 @@ test('Offline packs use local images, unique names and language fallback', async
 })
 test('All prepared decks contain usable artwork and Thai labels', () => {
   assert.equal(menu.length, 21 + custom.packs.length)
+  assert.equal(custom.packs.length, 32)
+  assert.equal(Object.keys(custom.cards).length, 1692)
   for (const pack of custom.packs) {
-    assert.ok(pack.keys.length >= 24 && pack.keys.length <= 60)
+    assert.ok(pack.keys.length >= 48 && pack.keys.length <= 60)
+    assert.equal(pack.isNew, true)
+    assert.equal(new Set(pack.keys.map((k) => custom.cards[k].name)).size, pack.keys.length)
     for (const key of pack.keys)
       assert.ok(custom.cards[key]?.name && existsSync('public/cards/' + key + '.webp'))
   }
+  const newMenu = menu.filter((p) => p.isNew)
+  assert.equal(newMenu.length, 32)
+  assert.ok(menu.filter((p) => p.id === 'mixed' || !p.id.startsWith('custom-')).every((p) => !p.isNew))
+  // Ensure solo mode deals cleanly from a custom pack.
+  const customRoom = new Room('solo-custom', 'solo')
+  const soloMe = customRoom.add({ name: 'Tester', look: 1 })
+  customRoom.config.pack = custom.packs[0].id
+  customRoom.bots(3)
+  customRoom.deal()
+  assert.equal(customRoom.deck.length, 24)
+  assert.ok(customRoom.view(soloMe).prompts.length >= 0)
   assert.equal(Object.keys(catalog.cards).length, 730)
   for (const p of catalog.packs) {
     assert.ok(p.keys.length >= 24)

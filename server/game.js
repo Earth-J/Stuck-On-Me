@@ -10,6 +10,7 @@ const summary = (p) => ({
   name: p.name,
   count: p.keys.length,
   image: p.keys[0],
+  ...(p.isNew ? { isNew: true } : {}),
 })
 export const menu = packs.map(summary)
 export function packPreview(id, room) {

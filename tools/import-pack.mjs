@@ -33,7 +33,11 @@ export async function prepareDeck(folder) {
   const source = JSON.parse(
     readFileSync(packFile(root, 'pack.json', 1048576), 'utf8').replace(/^\uFEFF/, ''),
   )
-  return convertPack(source, (path) => readFileSync(packFile(root, path, 12 * 1024 * 1024)))
+  const result = await convertPack(source, (path) =>
+    readFileSync(packFile(root, path, 12 * 1024 * 1024)),
+  )
+  if (source.isNew === true) result.pack.isNew = true
+  return result
 }
 async function run() {
   if (!process.argv[2]) throw Error('npm run import-pack -- "D:\\Decks\\MyPack"')
@@ -53,6 +57,7 @@ async function run() {
     if (!existsSync(dest)) writeFileSync(dest, bytes, { flag: 'wx' })
     catalog.cards[key] = { name, en, pack: pack.id }
   }
+  if (process.argv.includes('--new')) pack.isNew = true
   catalog.packs.push(pack)
   const tmp = index + '.' + process.pid + '.tmp'
   writeFileSync(tmp, JSON.stringify(catalog), { flag: 'wx' })

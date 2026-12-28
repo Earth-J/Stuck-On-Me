@@ -115,6 +115,7 @@ dialog.workshop[open],
   flex: 1;
 }
 .ws-item {
+  position: relative;
   text-align: left;
   width: 100%;
   padding: 9px 12px;
@@ -122,6 +123,49 @@ dialog.workshop[open],
   margin-bottom: 5px;
   border-radius: 12px;
   background: #82410f0c;
+}
+.ws-item.is-new {
+  padding-top: 17px;
+  padding-right: 12px;
+}
+.ws-item.is-new .Check,
+.ws-item.is-new .StarFill {
+  margin-top: 10px;
+}
+.settings .deck-btn {
+  position: relative;
+}
+.settings .deck-btn.is-new {
+  padding-top: 11px;
+}
+.settings .deck-btn.is-new .glyph {
+  margin-top: 6px;
+}
+.new-badge {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  padding: 1px 7px 2px;
+  border-radius: 999px;
+  background: #d93829;
+  color: #fff8e3;
+  border: 1.5px solid #442510;
+  box-shadow: 0 1px 0 #442510;
+  font-style: normal;
+  font-size: 0.68em;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 1;
+}
+.new-badge.inline {
+  position: static;
+  display: inline-block;
+  margin-left: 6px;
+  vertical-align: middle;
+  font-size: 0.78em;
 }
 .ws-item:hover {
   background-color: #f4ce88;
@@ -354,6 +398,16 @@ dialog.workshop[open],
     padding: 6px 8px;
     gap: 7px;
     font-size: 13px;
+  }
+  .ws-item.is-new {
+    padding-top: 13px;
+  }
+  .ws-item .new-badge,
+  .settings .deck-btn .new-badge {
+    top: 2px;
+    right: 4px;
+    padding: 0 5px 1px;
+    font-size: 10px;
   }
   .ws-item .art {
     width: 32px;

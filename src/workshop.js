@@ -95,12 +95,15 @@ export function workshop(modal, { click, choose, read, save }) {
 
   function list() {
     const query = $('#ws-search').value.trim().toLowerCase()
-    visible = packs.filter(
-      (p) =>
-        p.name.toLowerCase().includes(query) &&
-        (tab === 'all' ||
-          (tab === 'stars' ? stars.has(p.id) : local(p.id) || p.id.startsWith('custom-'))),
-    )
+    const rank = (p) => (local(p.id) ? 0 : p.id === 'mixed' ? 1 : p.isNew ? 2 : 3)
+    visible = packs
+      .filter(
+        (p) =>
+          p.name.toLowerCase().includes(query) &&
+          (tab === 'all' ||
+            (tab === 'stars' ? stars.has(p.id) : local(p.id) || p.id.startsWith('custom-'))),
+      )
+      .sort((a, b) => rank(a) - rank(b))
     for (const b of modal.querySelectorAll('.ws-tabs button'))
       b.setAttribute('aria-pressed', b.dataset.w === tab)
     $('.ws-list').innerHTML =
@@ -116,8 +119,11 @@ export function workshop(modal, { click, choose, read, save }) {
               ' ใบ' +
               (local(p.id) ? ' · ในห้อง' : '') +
               '</small></span>' +
-              (current() === p.id ? i('Check') : stars.has(p.id) ? i('StarFill') : ''),
-            'ws-item' + (!importing && selected?.id === p.id ? ' chosen' : ''),
+              (current() === p.id ? i('Check') : stars.has(p.id) ? i('StarFill') : '') +
+              (p.isNew ? '<em class="new-badge">ใหม่</em>' : ''),
+            'ws-item' +
+              (p.isNew ? ' is-new' : '') +
+              (!importing && selected?.id === p.id ? ' chosen' : ''),
           ),
         )
         .join('') ||
@@ -190,7 +196,9 @@ export function workshop(modal, { click, choose, read, save }) {
       source(id) +
       ' · ' +
       count +
-      ' ใบ</small></div>' +
+      ' ใบ' +
+      (selected.isNew ? '<em class="new-badge inline">ใหม่</em>' : '') +
+      '</small></div>' +
       tools +
       '</div>' +
       (removing

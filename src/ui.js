@@ -160,8 +160,9 @@ function settings(s, packs, host) {
         '<small>' +
         (pack?.count || 0) +
         ' ใบ</small></span>' +
-        i('ChevronRight'),
-      'deck-btn',
+        i('ChevronRight') +
+        (pack?.isNew ? '<em class="new-badge">ใหม่</em>' : ''),
+      'deck-btn' + (pack?.isNew ? ' is-new' : ''),
     ) +
     opt('จำนวนรอบ', 'rounds', [1, 3, 5]) +
     opt('เวลาต่อตา (วินาที)', 'seconds', [30, 60, 90]) +
