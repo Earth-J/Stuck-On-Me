@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { frameBudget } from '../src/frame-budget.js'
 import { gaze, moment, slump, stuffingTime } from '../src/motion.js'
 import { play, results } from '../src/ui.js'
 import assert from 'node:assert/strict'
@@ -19,6 +20,27 @@ import { join } from 'node:path'
 import { Room, menu, pointsFor } from '../server/game.js'
 import catalog from '../server/catalog.json' with { type: 'json' }
 import { seatAngle, wrap, headPose, lookAtSeat } from '../src/seating.js'
+
+test('Adaptive resolution ignores pauses, bounds slow-device scaling and restores detail', () => {
+  const budget = frameBudget()
+  const run = (n, dt) => {
+    for (let i = 0; i < n; i++) budget.sample(dt)
+  }
+  run(90, 16.67)
+  budget.sample(90)
+  run(30, 16.67)
+  assert.equal(budget.scale, 1)
+  run(12, 500)
+  assert.equal(budget.scale, 1)
+  run(65, 30)
+  assert.equal(budget.scale, 0.91)
+  run(100, 45)
+  assert.equal(budget.scale, 0.73)
+  run(120, 16.67)
+  assert.equal(budget.scale, 0.73)
+  run(2200, 16.67)
+  assert.equal(budget.scale, 1)
+})
 
 test('All eight puppets have matching head, jaw, arm and eye parts', () => {
   for (let i = 1; i <= 8; i++) {

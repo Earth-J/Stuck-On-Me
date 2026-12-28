@@ -4,6 +4,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { seatAngle, wrap } from './seating.js'
 import { tableInput } from './aim.js'
+import { frameBudget } from './frame-budget.js'
 import { rig, pose } from './puppet.js'
 import { moment, smooth } from './motion.js'
 import { envelope } from './deal.js'
@@ -87,6 +88,32 @@ const clamp = T.MathUtils.clamp
 const plane = new T.PlaneGeometry(),
   cube = new T.BoxGeometry()
 const materials = new Map()
+// Most pixels are beyond the reach of several lamps. Keep Three's original
+// lighting equation within range and skip the work where falloff is zero.
+// A different chunk layout simply retains Three's default loop.
+const boundedLights = T.ShaderChunk.lights_fragment_begin.replace(
+  /getPointLightInfo\( pointLight,[\s\S]*?RE_Direct\([^;]*;/,
+  `if (any(greaterThan(pointLight.color, vec3(0.0))) &&
+    (pointLight.distance <= 0.0 ||
+     dot(pointLight.position - geometryPosition, pointLight.position - geometryPosition) <
+       pointLight.distance * pointLight.distance)) {
+    $&
+  }`,
+)
+function limitLampWork(shader) {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <lights_fragment_begin>',
+    boundedLights,
+  )
+}
+function prepareLighting(mesh) {
+  const m = mesh.material
+  if (
+    (m?.isMeshStandardMaterial || m?.isMeshLambertMaterial) &&
+    m.onBeforeCompile === T.Material.prototype.onBeforeCompile
+  )
+    m.onBeforeCompile = limitLampWork
+}
 const paint = (color, map, basic = false) => {
   const key = color + '|' + map?.uuid + '|' + basic
   if (!materials.has(key))
@@ -544,13 +571,12 @@ export function initStage(canvas, sendPose, speakers, notify) {
     current,
     signature = '',
     generation = 0
+  const budget = frameBudget()
   let w,
     h,
     portrait = false,
     frame,
     last = 0,
-    ratio = 1,
-    delays = 0,
     nextDraw = 0,
     shift = 0,
     tilt = 0,
@@ -871,24 +897,20 @@ export function initStage(canvas, sendPose, speakers, notify) {
       camera.rotation.set((portrait ? -0.03 : -0.078) - tilt * 0.3, shift * 0.23, 0, 'YXZ')
       camera.setViewOffset(w, h, 0, portrait ? -h * 0.02 : 0, w, h)
     } else {
-      camera.clearViewOffset()
+      if (camera.view?.enabled) camera.clearViewOffset()
       camera.position.set(0, 0.685, 1.93)
       camera.fov = portrait ? 63 : 55 + clamp((1.7 - w / h) * 20, 0, 6)
       camera.rotation.set(-(portrait ? 0.295 : 0.27) - pitch, -turn, 0, 'YXZ')
       camera.fov = (360 / pi) * Math.atan(Math.tan((camera.fov * pi) / 360) / zoom)
-      const scale = portrait ? clamp((w / h) * 1.16, 0.53, 0.84) : 0.94
-      controls3D.position.set(0, 0, portrait ? 1.232 : 1.143)
-      controls3D.scale.setScalar(scale)
-      controls3D.updateMatrixWorld(true)
     }
     camera.aspect = w / h
     camera.updateProjectionMatrix()
   }
   function resizeBuffer() {
-    const dpr = Math.min(
-      Math.max(w * h < 550000 ? 1 : 0, Math.min(devicePixelRatio, coarse ? 1.35 : 1.7) * ratio),
-      Math.sqrt(1750000 / (w * h)),
-    )
+    // Scale the capped buffer, not the native DPR. The DOM labels and the
+    // aiming coordinates stay in CSS pixels regardless of GPU workload.
+    const limit = Math.min(devicePixelRatio, coarse ? 1.35 : 1.7, Math.sqrt(1750000 / (w * h)))
+    const dpr = Math.max(w * h < 550000 ? 1 : 0, limit * budget.scale)
     const pw = Math.round(w * dpr),
       ph = Math.round(h * dpr)
     if (canvas.width !== pw || canvas.height !== ph) renderer.setSize(pw, ph, false)
@@ -902,6 +924,10 @@ export function initStage(canvas, sendPose, speakers, notify) {
     h = innerHeight
     portrait = w / h < 1.02
     resizeBuffer()
+    controls3D.position.set(0, 0, portrait ? 1.232 : 1.143)
+    controls3D.scale.setScalar(portrait ? clamp((w / h) * 1.16, 0.53, 0.84) : 0.94)
+    controls3D.updateMatrix()
+    controls3D.matrixAutoUpdate = false
     positionCamera()
     // A screen rotation only changes the owner's grid. The surrounding
     // racks and chairs keep the same world coordinates across resizes.
@@ -1000,6 +1026,9 @@ export function initStage(canvas, sendPose, speakers, notify) {
       rackGroup.updateMatrix()
       rack(rackGroup, rows, cols, step, depth, rise, false)
       shadow(rackGroup, 0, 0.002, 0.21, fullWidth * 1.56, 0.9)
+      // Batch the static wooden steps before attaching individual hinges.
+      batch(rackGroup)
+      freezeLocal(rackGroup)
       const targets = current.querySelectorAll('.tile')
       if (mode === 'play')
         deck.forEach((card, j) => {
@@ -1038,6 +1067,7 @@ export function initStage(canvas, sendPose, speakers, notify) {
       freezeLocal(rails)
     }
     for (const m of rails.children) if (m.userData.dealt) m.visible = me?.dealAt == null || !opening
+    scene.traverse(prepareLighting)
     scene.updateMatrixWorld()
     placeControls()
     animateTable(performance.now(), 0.36)
@@ -1220,6 +1250,21 @@ export function initStage(canvas, sendPose, speakers, notify) {
     renderer.setViewport(0, 0, canvas.width, canvas.height)
     a.holder.add(model)
   }
+  // A narrow viewport can completely cull the two adjacent seats. Let the
+  // GPU clip one extra puppet per frame during the deal, so its geometry and
+  // fabric textures are resident before the first swipe in either direction.
+  const warmQueue = []
+  const warmMeshes = []
+  function warmSeat() {
+    const seat = warmQueue.pop()
+    if (!seat?.visible) return
+    seat.traverseVisible((mesh) => {
+      if (mesh.isMesh && mesh.frustumCulled) {
+        mesh.frustumCulled = false
+        warmMeshes.push(mesh)
+      }
+    })
+  }
   function draw(time) {
     frame = 0
     if (!current || document.hidden || !set || blocked()) return
@@ -1233,14 +1278,7 @@ export function initStage(canvas, sendPose, speakers, notify) {
       input.tick(dt)
       nextDraw = nextDraw && time - nextDraw < step ? nextDraw + step : time + step
       if (moving && nextDraw > time + step) nextDraw = time + step
-      // Sporadic slow frames (e.g. tab activation) should not permanently
-      // lower resolution. Retain the existing fallback for sustained overload.
-      delays = last && !motion.matches && dt > 55 && dt < 500 ? delays + 1 : Math.max(0, delays - 1)
-      if (delays > 23 && ratio > 0.7 && (w * h > 550000 || devicePixelRatio > 1)) {
-        ratio *= 0.83
-        delays = 0
-        resizeBuffer()
-      }
+      if (!motion.matches && mode === 'play' && budget.sample(dt)) resizeBuffer()
       last = time
       const blend = motion.matches ? 1 : Math.min(1, dt / 104)
       const follow = motion.matches ? 1 : 1 - Math.exp(-dt / 35)
@@ -1250,7 +1288,10 @@ export function initStage(canvas, sendPose, speakers, notify) {
       if (moving) positionCamera()
       publishPose(time)
       animateTable(time, blend)
+      if (warmQueue.length && !moving) warmSeat()
       renderer.render(scene, camera)
+      for (const mesh of warmMeshes) mesh.frustumCulled = true
+      warmMeshes.length = 0
       previewEmote(time)
       if (moving) placeControls()
       if (moving || aimDirty) {
@@ -1368,7 +1409,7 @@ export function initStage(canvas, sendPose, speakers, notify) {
     const serial = ++generation
     current = el
     const cinematic = !!(state?.guessing || state?.event)
-    input.mount(cinematic ? null : el?.querySelector('.play:not(.opening)'), cinematic)
+    input.mount(el?.querySelector('.play'), cinematic || state?.dealAt != null)
     aimDirty = true
     if (!el) {
       document.body.classList.remove('immersive')
@@ -1400,8 +1441,14 @@ export function initStage(canvas, sendPose, speakers, notify) {
       ])
       if (serial !== generation) return
       set = context
-      clearCardTextures()
+      // A player leaving rebuilds the cast without changing the board.
+      const sameDeck =
+        nextMode === 'play' &&
+        deck.length === nextDeck.length &&
+        deck.every((card, i) => card.key === nextDeck[i].key && card.name === nextDeck[i].name)
+      if (deal || !sameDeck || me?.me !== state?.me) clearCardTextures()
       cast.clear()
+      warmQueue.length = 0
       actors = []
       signature = key
       mode = nextMode
@@ -1413,6 +1460,7 @@ export function initStage(canvas, sendPose, speakers, notify) {
       }
       group.forEach((p, i) => {
         const holder = add(cast, new T.Group())
+        if (mode !== 'home' && p.id !== state.me) warmQueue.push(holder)
         const model = models[i].clone()
         holder.add(model)
         const joints = rig(model)

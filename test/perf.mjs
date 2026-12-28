@@ -22,6 +22,9 @@ const page = await browser.newPage({
 })
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
+page.on('console', (m) => {
+  if (m.type() === 'error' && /shader|webgl/i.test(m.text())) errors.push(m.text())
+})
 const room = new Room('654321', 'web')
 for (const [i, look] of [6, 3, 5, 4, 2, 7, 8, 1].entries())
   room.add({ name: 'Seat ' + (i + 1), look })

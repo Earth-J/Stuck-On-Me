@@ -16,6 +16,9 @@ const click = (page, cmd) =>
 const watch = (page) => {
   page.setDefaultTimeout(isWebKit ? 30000 : 12000)
   page.on('pageerror', (err) => errors.push(err.message))
+  page.on('console', (msg) => {
+    if (msg.type() === 'error' && /shader|webgl/i.test(msg.text())) errors.push(msg.text())
+  })
   page.on('response', (r) => {
     if (r.status() >= 400) errors.push(r.status() + ' ' + r.url())
   })
@@ -144,6 +147,21 @@ try {
     const left = await a.locator('[data-cap=pass]').boundingBox()
     const right = await a.locator('[data-cap=guess]').boundingBox()
     assert.ok(left.x + left.width < right.x)
+    // No click in the 3D scene is needed after the host starts the game.
+    await a.waitForSelector('body.free-look')
+    assert.equal(
+      await a
+        .locator('.tile')
+        .first()
+        .evaluate((el) => getComputedStyle(el).cursor),
+      'none',
+    )
+    console.log(
+      'PASS automatic free look and hidden cursor on entry, native capture',
+      await a.evaluate(() => !!document.pointerLockElement),
+    )
+    await a.keyboard.press('Escape')
+    await a.waitForSelector('body.free-look', { state: 'detached' })
     await a.mouse.move(300, 150)
     await a.mouse.down()
     await a.mouse.move(810, 290, { steps: 9 })
@@ -165,6 +183,20 @@ try {
           type,
           touchPoints: y == null ? [] : [{ x: y === 260 ? 120 : 99, y }],
         })
+      // A right-side swipe used to cancel a tap without moving the lens.
+      const right = (type, x, y) =>
+        touch.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints: x == null ? [] : [{ x, y }],
+        })
+      await right('touchStart', 695, 220)
+      await right('touchMove', 340, 202)
+      await right('touchEnd')
+      await b.waitForSelector('.opponent[data-edge]')
+      assert.equal(await b.locator('.tile.down').count(), 0)
+      await b.keyboard.press('Home')
+      await b.waitForTimeout(420)
+      console.log('PASS right swipe turns without a click')
       await event('touchStart', 260)
       await event('touchMove', 213)
       await event('touchEnd')
@@ -303,6 +335,11 @@ try {
   await click(a, 'solo')
   await a.waitForSelector(isWebKit ? '.cast' : '.cast.ready', { state: 'attached' })
   await a.waitForSelector('.play:not(.opening)')
+  if (await a.locator('body.immersive').count()) {
+    await a.waitForSelector('body.free-look')
+    await a.keyboard.press('KeyL')
+    await a.waitForSelector('body.free-look', { state: 'detached' })
+  }
   await screens(a, 'play')
   if (await a.locator('body.immersive').count()) {
     const verifyCards = async () => {
@@ -438,6 +475,11 @@ try {
   await once(peer, 'open')
   peer.send(JSON.stringify({ type: 'discord', ticket: auth.ticket, look: 5 }))
   await frame.locator('.roster .player').nth(1).waitFor()
+  if (await frame.locator('body.immersive').count()) {
+    await frame.locator('.room-canvas').evaluate((canvas) => {
+      canvas.requestPointerLock = () => Promise.reject(new DOMException('Denied', 'SecurityError'))
+    })
+  }
   await click(frame, 'start')
   await frame.locator('.opponent').waitFor()
   if ((await frame.locator('body.immersive').count()) || !isWebKit) {
@@ -461,12 +503,10 @@ try {
     // A sandboxed Activity host can deny Pointer Lock. The fallback still
     // needs to track movement and release before a menu is clicked.
     await frame.locator('.play:not(.opening)').waitFor({ state: 'attached' })
-    await frame.locator('.room-canvas').evaluate((canvas) => {
-      canvas.requestPointerLock = () => Promise.reject(new DOMException('Denied', 'SecurityError'))
-    })
-    await frame.locator('body').press('KeyL')
     await frame.locator('body.free-look').waitFor()
+    assert.equal(await frame.locator('body').evaluate((el) => getComputedStyle(el).cursor), 'none')
     await frame.locator('body').evaluate(() => {
+      window.dispatchEvent(new MouseEvent('mousemove', { clientX: 60, clientY: 200 }))
       window.dispatchEvent(
         new MouseEvent('mousemove', { movementX: 550, clientX: 500, clientY: 200 }),
       )

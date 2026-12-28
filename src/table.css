@@ -49,9 +49,21 @@
   color: var(--ink);
   background: url(/ui/Felt_Pill_Cream.webp) center/116% 134% no-repeat;
 }
-.free-look,
-.free-look * {
+html:has(body.immersive.free-look),
+.immersive.free-look,
+.immersive.free-look * {
   cursor: none !important;
+}
+.immersive.touch-look #app {
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  pointer-events: auto;
+}
+.immersive.touch-look #app .tile:disabled {
+  pointer-events: none;
 }
 .free-look .control-hint {
   font-size: 0;
