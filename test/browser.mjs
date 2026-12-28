@@ -28,7 +28,7 @@ async function selectOnPad(page, cmd) {
       const box = el.getBoundingClientRect()
       const x = innerWidth * 0.8,
         y = innerHeight * 0.6
-      const dx = (innerWidth / 2 - box.left - box.width / 2) * 0.82
+      const dx = (box.left + box.width / 2 - innerWidth / 2) * 0.82
       const dy = (box.top + box.height / 2 - innerHeight / 2) * 0.73
       const send = (type, clientX, clientY) =>
         pad.dispatchEvent(
@@ -272,29 +272,37 @@ try {
       assert.equal(await b.locator('.tile.down').count(), 0)
       await b.keyboard.press('Home')
       await b.waitForTimeout(420)
-      console.log('PASS right swipe turns without a click')
+      console.log('PASS dragging on the right pad turns without a click')
       const center = () =>
         b
           .locator('.tile')
           .nth(11)
           .evaluate((el) => el.getBoundingClientRect().x)
-      const swipe = async () => {
+      const swipe = async (dx) => {
         await right('touchStart', 700, 204)
-        await right('touchMove', 658, 204)
+        await right('touchMove', 700 + dx, 204)
         await right('touchEnd')
         await b.waitForTimeout(420)
       }
       const initial = await center()
-      await swipe()
-      const normal = Math.abs((await center()) - initial)
+      // As the camera looks left, the stationary rack moves right on screen.
+      await swipe(-42)
+      const normal = (await center()) - initial
+      assert.ok(normal > 15, 'swipe left looks left')
+      await b.keyboard.press('Home')
+      await b.waitForTimeout(350)
+      await swipe(42)
+      assert.ok((await center()) < initial - 15, 'swipe right looks right')
+      assert.equal(await b.locator('.tile.down').count(), 0)
+      console.log('PASS touch turns left and right in the direction of the swipe')
       await b.keyboard.press('Home')
       await b.tap('[data-do="preferences"]')
       assert.equal(await b.locator('.look-settings [data-do="reset"]').count(), 0)
       await b.locator('#look-speed').press('End')
       assert.equal(await b.locator('.look-settings output').textContent(), '250%')
       await b.locator('.look-settings [data-do="close"]').tap()
-      await swipe()
-      assert.ok(normal > 15 && Math.abs((await center()) - initial) > normal * 1.9)
+      await swipe(-42)
+      assert.ok((await center()) - initial > normal * 1.9)
       await b.tap('[data-do="preferences"]')
       await b.tap('[data-do="defaultSpeed"]')
       await b.tap('.look-settings [data-do="close"]')
@@ -315,7 +323,7 @@ try {
       await b.keyboard.press('Home')
       await b.waitForTimeout(350)
       await right('touchStart', 642, 213)
-      await right('touchMove', 621, 260)
+      await right('touchMove', 663, 260)
       await right('touchEnd')
       await b.waitForTimeout(440)
       assert.ok((await cardY()) < initialY - 10, 'swipe down looks at the rack')

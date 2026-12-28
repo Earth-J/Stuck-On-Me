@@ -266,7 +266,7 @@ export function tableInput(canvas, { look, center, zoom, notify, sensitivity }) 
     f.moving = true
     f.x = x
     f.y = y
-    pan(-dx, dy, true)
+    pan(dx, dy, true)
   }
   function endFinger(source, id, x, y, cancel) {
     const f = finger
