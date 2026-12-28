@@ -13,6 +13,91 @@ body:before,
 .decor {
   display: none;
 }
+.splash {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: 1fr auto 1fr;
+  justify-items: center;
+  align-items: start;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 44%, #ffd7764d, #38250630 43%, #091712ad 78%, #080e0de8),
+    #213b2f url(/room/wall.webp) center / clamp(152px, 28vmin, 310px);
+}
+.splash::before {
+  content: '';
+  position: absolute;
+  inset: max(9px, 2vmin);
+  border: 2px dashed #f7d7934d;
+  border-radius: clamp(14px, 3vmin, 36px);
+}
+.splash > img {
+  grid-row: 2;
+  width: min(76vw, 80vh, 700px);
+  height: auto;
+  filter: drop-shadow(0 1.5vmin 1.1vmin #0e080963);
+}
+.splash-credit {
+  grid-row: 3;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  color: #fff0cc;
+  font-size: clamp(19px, 4.5vmin, 42px);
+  line-height: 1.2;
+  text-shadow:
+    0 2px 0 #321e12,
+    0 3px 6px #120b07a8;
+}
+.splash-credit b {
+  color: #ffc548;
+  font-weight: inherit;
+}
+.splash-credit::before,
+.splash-credit::after {
+  content: '';
+  width: 1.3em;
+  border-top: 2px dashed #f9d891a6;
+}
+.splash-dots {
+  position: absolute;
+  bottom: max(var(--saib), 6vh);
+  display: flex;
+  justify-self: center;
+}
+.splash-dots i {
+  width: clamp(15px, 3.4vmin, 30px);
+  aspect-ratio: 1;
+  background: url(/ui/Felt_Knob_Sun.webp) center / contain no-repeat;
+  animation: splash-hop 1.2s ease-in-out infinite;
+}
+.splash-dots i:nth-child(2) {
+  animation-delay: 0.14s;
+}
+.splash-dots i:nth-child(3) {
+  animation-delay: 0.28s;
+}
+@media (max-height: 300px) {
+  .splash > img {
+    width: min(76vw, 62vh);
+  }
+  .splash-credit {
+    font-size: clamp(14px, 7vh, 19px);
+  }
+}
+@keyframes splash-hop {
+  0%,
+  40%,
+  100% {
+    opacity: 0.55;
+    transform: translateY(0);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(-32%);
+  }
+}
 .wordmark {
   width: min(35vw, 66vh);
   height: auto;

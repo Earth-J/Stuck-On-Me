@@ -636,7 +636,7 @@ fetch('/api/packs')
   })
   .catch(() => toast('โหลดสำรับไม่สำเร็จ'))
 if (embedded) {
-  app.innerHTML = '<div class="center paper"><h3>กำลังเชื่อมต่อ Discord…</h3></div>'
+  // Keep the initial splash until the menu or the retry screen replaces it.
   const timeout = new Promise((_, reject) =>
     setTimeout(() => reject(Error('การเชื่อมต่อ Discord หมดเวลา')), 45000),
   )

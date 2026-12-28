@@ -611,8 +611,29 @@ try {
   }
   let connections = 0
   host.on('websocket', () => connections++)
+  // Hold the SDK setup until we can inspect the initial screen deterministically.
+  const configGate = Promise.withResolvers()
+  await host.route(
+    '**/api/config',
+    async (route) => {
+      await configGate.promise
+      await route.continue()
+    },
+    { times: 1 },
+  )
+  const configRequest = host.waitForRequest('**/api/config')
   await host.goto(server.url + '/test-frame')
+  await configRequest
+  const splash = frame.getByRole('status', { name: 'กำลังโหลดเกม' })
+  await splash.waitFor()
+  await splash.getByRole('img', { name: 'Stuck On Me' }).evaluate((img) => img.decode())
+  assert.equal((await splash.textContent()).trim(), 'Port by Earth')
+  assert.equal(await frame.locator('[data-do="discord"]').count(), 0)
+  await host.locator('iframe').screenshot({ path: '.check/discord-splash.png' })
+  configGate.resolve()
   await frame.getByRole('button', { name: 'เริ่มเกม', exact: true }).waitFor()
+  assert.equal(await splash.count(), 0)
+  console.log('PASS branded loading screen during Discord sign-in')
   await frame.getByText('Player100', { exact: true }).waitFor()
   assert.equal(connections, 0)
   assert.equal(await frame.locator('.lobby,.play').count(), 0)
