@@ -20,6 +20,8 @@ import { join } from 'node:path'
 import { Room, menu, pointsFor } from '../server/game.js'
 import catalog from '../server/catalog.json' with { type: 'json' }
 import { seatAngle, wrap, headPose, lookAtSeat } from '../src/seating.js'
+import { peerRacks } from '../src/peer-racks.js'
+import { Group, Matrix4, MeshBasicMaterial, Vector3 } from 'three'
 
 test('Adaptive resolution ignores pauses, bounds slow-device scaling and restores detail', () => {
   const budget = frameBudget()
@@ -229,18 +231,64 @@ test('Only the host can configure the game, up to 8 seats', () => {
   assert.equal(new Set(room.players.map((p) => p.card)).size, 8)
   assert.equal(move(host, 'option', 12, 'size'), false)
 })
-test('Secret cards are redacted and hidden tiles are private and reversible', () => {
+test('Folded slots are shared without changing other boards or disclosing a secret', () => {
   const { room, host, guest, move } = setup()
   move(host, 'start')
   assert.equal(room.view(host).players[0].card, null)
   assert.equal(room.view(guest).players[0].card, host.card)
   assert.equal(move(guest, 'guess', null, guest.card), false)
-  assert.equal(move(host, 'hide', true, guest.card), 'private')
+  assert.equal(move(host, 'hide', true, guest.card), 'board')
+  assert.equal(room.view(guest).players[0].folded, 1 << room.deck.indexOf(guest.card))
+  assert.equal(room.view(guest).players[1].card, null)
   assert.deepEqual(room.view(guest).hidden, [])
   assert.equal(move(host, 'guess', null, guest.card), false)
   move(host, 'hide', false, guest.card)
   assert.deepEqual(room.view(host).hidden, [])
+  assert.equal(room.view(guest).players[0].folded, 0)
   assert.equal(move(host, 'guess', null, 'missing'), false)
+})
+test('Peer masks cover the entire deck and reset at the next deal', () => {
+  for (const size of [12, 18, 24]) {
+    const { room, host, guest, move } = setup()
+    room.config.size = size
+    move(host, 'start')
+    for (const key of room.deck) move(guest, 'hide', true, key)
+    assert.equal(room.view(host).players[1].folded, (1 << size) - 1)
+    assert.deepEqual(room.view(host).hidden, [])
+    assert.equal(room.view(guest).players[1].card, null)
+    room.deal()
+    assert.equal(room.view(host).players[1].folded, 0)
+  }
+})
+test('Peer hinges rotate locally, reverse mid-motion and do not upload at rest', () => {
+  const material = new MeshBasicMaterial()
+  const racks = peerRacks(4, material, material)
+  const a = { id: 'a', folded: 0 }
+  const b = { id: 'b', folded: 2 }
+  const rail = new Group()
+  for (const player of [a, b]) {
+    rail.rotation.y += Math.PI / 2
+    rail.updateMatrix()
+    for (let i = 0; i < 2; i++) racks.slot(player, rail, i, i, 0, 0, 1, 1)
+  }
+  const top = (i) => {
+    const matrix = new Matrix4()
+    racks.mesh.getMatrixAt(i, matrix)
+    return new Vector3(0, 1, 0).applyMatrix4(matrix)
+  }
+  assert.ok(top(3).y < 0.001)
+  racks.sync({ ...a, folded: 1 })
+  racks.tick(0.25)
+  assert.ok(top(0).x > 0 && top(0).y > 0 && top(0).y < 0.99)
+  racks.sync(a)
+  racks.tick(1)
+  assert.ok(top(0).y > 0.99 && top(1).y > 0.99)
+  assert.ok(top(2).y > 0.99 && top(3).y < 0.001)
+  const version = racks.mesh.instanceMatrix.version
+  racks.tick(1)
+  assert.equal(racks.mesh.instanceMatrix.version, version)
+  racks.mesh.dispose()
+  material.dispose()
 })
 test('Discord and browser tables use voice only and reject stale game actions', () => {
   for (const kind of ['web', 'discord']) {
@@ -354,7 +402,7 @@ test('Finish order counts correct guesses only and applies the quick bonus throu
   move(host, 'start')
   for (let i = 0; i < 30; i++) assert.ok(move(room.active, 'pass'))
   assert.equal(room.view(host).stake, 7)
-  assert.equal(move(host, 'hide', true, guest.card), 'private')
+  assert.equal(move(host, 'hide', true, guest.card), 'board')
   assert.equal(host.questions, 6)
   assert.ok(move(host, 'pass'))
   assert.equal(room.view(host).stake, 5)

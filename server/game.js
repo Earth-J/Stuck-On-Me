@@ -401,7 +401,7 @@ export class Room {
     if (type === 'hide' && this.deck.includes(key) && !p.tried.includes(key)) {
       if (value) p.hidden.add(key)
       else p.hidden.delete(key)
-      return 'private'
+      return 'board'
     }
     if (p !== this.active) return false
     // Voice tables never accept text or automatic question/answer commands.
@@ -414,6 +414,19 @@ export class Room {
       this.guess(p, key, now)
     } else return false
     return true
+  }
+  // All seats share the same ordered deck (at most 24 slots). Share the
+  // visible hinges only, never a mapping from hidden slots to secret answers.
+  foldedMask(player) {
+    let mask = 0
+    for (let i = 0; i < this.deck.length; i++) {
+      const key = this.deck[i]
+      if (!player.hidden.has(key)) continue
+      // The owner's rack lifts the answer once it has been revealed.
+      if (player.status !== 'playing' && player.card === key) continue
+      mask |= 1 << i
+    }
+    return mask
   }
   view(me) {
     const { phase, round, turn, config, host, asker, deadline, event, question } = this
@@ -463,6 +476,7 @@ export class Room {
         bot: p.bot,
         lives: p.lives,
         status: p.status,
+        folded: phase === 'play' && p !== me ? this.foldedMask(p) : undefined,
         card: reveal || me !== p || p.status !== 'playing' ? p.card : null,
       })),
       hidden: [...me.hidden],

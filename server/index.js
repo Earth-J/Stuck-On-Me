@@ -63,8 +63,7 @@ function write(ws, json) {
 function send(ws, data) {
   write(ws, JSON.stringify(data))
 }
-// Only gestures are public. Encode each update once for the whole table.
-// State, guesses and hidden cards still use the viewer's private connection.
+// Encode shared gestures and rack positions once. Full state is viewer-specific.
 function gesture(room, data, exclude) {
   const json = JSON.stringify(data)
   for (const p of room.players) if (p !== exclude && p.online && !p.bot) write(p.ws, json)
@@ -202,13 +201,17 @@ wss.on('connection', (ws) => {
       return
     }
     const result = room.action(player, msg, now)
-    if (result === 'private') {
-      // A full private list is small and self-corrects even after rapid flips.
+    if (result === 'board') {
+      // The owner uses card keys. Other seats only need the rack positions.
       // Existing tabs without compact support still receive a snapshot.
       if (msg.compact === true)
         send(ws, { type: 'board', turn: room.turn, hidden: [...player.hidden] })
       else snapshot(room, player)
-      gesture(room, { type: 'reach', id: player.id, at: now }, player)
+      gesture(
+        room,
+        { type: 'reach', id: player.id, at: now, turn: room.turn, folded: room.foldedMask(player) },
+        player,
+      )
     } else if (result) broadcast(room)
   })
   ws.on('close', () => detach(ws, false))

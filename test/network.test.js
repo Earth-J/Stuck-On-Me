@@ -160,10 +160,24 @@ test('WebSocket play, reconnection and Discord separation', { timeout: 26000 }, 
   assert.equal(reach.type, 'reach')
   assert.equal(reach.id, sa.me)
   assert.ok(Number.isFinite(reach.at))
-  assert.deepEqual(Object.keys(reach).sort(), ['at', 'id', 'type'])
+  const folded = 1 << sa.deck.findIndex((c) => c.key === sa.players[1].card)
+  assert.deepEqual(reach, { type: 'reach', at: reach.at, id: sa.me, turn: sa.turn, folded })
   a.send({ type: 'hide', key: sa.players[1].card, value: false, turn: sa.turn, compact: true })
   assert.deepEqual(await a.next(), { type: 'board', turn: sa.turn, hidden: [] })
-  assert.deepEqual(Object.keys(await b.next()).sort(), ['at', 'id', 'type'])
+  assert.equal((await b.next()).folded, 0)
+  a.send({
+    type: 'hide',
+    key: sa.players[1].card,
+    value: true,
+    turn: sa.turn,
+    compact: true,
+    id: sb.me,
+    folded: 0,
+  })
+  assert.deepEqual((await a.next()).hidden, [sa.players[1].card])
+  const again = await b.next()
+  assert.equal(again.id, sa.me)
+  assert.equal(again.folded, folded)
   a.send({ type: 'guess', key: sb.players[0].card, turn: sa.turn })
   for (const client of [a, b]) {
     const { state } = await client.next()
@@ -184,6 +198,9 @@ test('WebSocket play, reconnection and Discord separation', { timeout: 26000 }, 
   assert.equal(resumed.state.me, sb.me)
   assert.equal(resumed.state.asker, sb.me)
   assert.equal(resumed.state.players[0].yaw, 1.2)
+  assert.equal(resumed.state.players[0].folded, folded)
+  assert.equal(resumed.state.players[1].card, null)
+  assert.deepEqual(resumed.state.hidden, [])
   const token = async (code, instance) =>
     fetch(server.url + '/api/token', {
       method: 'POST',

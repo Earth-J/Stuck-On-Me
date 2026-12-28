@@ -128,7 +128,7 @@ export function how() {
       [
         '48735c4fae',
         'ดูการ์ดของเพื่อน',
-        'เลื่อนเมาส์เพื่อเล็ง กด L เพื่อล็อกเมาส์ กด Esc เพื่อใช้เมนู หมุนหรือกดลูกกลิ้งเพื่อซูม บนจอสัมผัสให้ลากฝั่งขวาเพื่อหันกล้อง แตะสั้น ๆ ฝั่งขวาเพื่อเลือกที่เป้า ใช้แถบซ้ายเพื่อซูม ปรับความไวได้ที่ปุ่มเฟือง',
+        'เล็งที่เพื่อนแล้วกดเพื่อดูการ์ดที่เขาพับไว้ ทุกคนเห็นการพับการ์ดของกันและกัน กด L เพื่อล็อกเมาส์ กด Esc เพื่อใช้เมนู หมุนหรือกดลูกกลิ้งเพื่อซูม บนจอสัมผัสให้ลากฝั่งขวาเพื่อหันกล้อง แตะสั้น ๆ เพื่อเลือกที่เป้า ใช้แถบซ้ายเพื่อซูม ปรับความไวได้ที่ปุ่มเฟือง',
       ],
       [
         'f12958816a',
@@ -319,6 +319,7 @@ export function boardHint(s, selecting) {
       : 'กด L หรือคลิกโต๊ะเพื่อเล็ง'
   return action + ' · ' + (s.deck.length - s.hidden.length) + ' ใบ'
 }
+export const foldedCards = (deck, player) => deck.filter((_, i) => player.folded & (1 << i))
 export function play(s, sound, selecting) {
   const me = s.players.find((p) => p.id === s.me)
   const mine = s.me === s.asker,
@@ -335,13 +336,19 @@ export function play(s, sound, selecting) {
     people
       .map((p) => {
         const c = s.deck.find((c) => c.key === p.card)
+        const count = foldedCards(s.deck, p).length
         return (
           '<div class="opponent ' +
           (s.asker === p.id ? 'asking' : '') +
           '" data-seat="' +
           p.seat +
           '">' +
-          act('see:' + p.card, art(p.card) + '<span>' + e(c.name) + '</span>', 'their-card') +
+          act(
+            'see:' + p.card,
+            art(p.card) + '<span>' + e(c.name) + '</span>',
+            'their-card',
+            'title="ดูการ์ดและใบที่เพื่อนพับไว้" data-folded="' + count + '"',
+          ) +
           '<small>' +
           (p.bot ? '' : i('Mic')) +
           e(p.name) +

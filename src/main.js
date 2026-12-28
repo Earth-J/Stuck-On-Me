@@ -21,6 +21,7 @@ import {
   results,
   ranking,
   boardHint,
+  foldedCards,
 } from './ui.js'
 import { workshop } from './workshop.js'
 
@@ -239,6 +240,41 @@ function updateBoard(next) {
   const status = $('.boardtitle span:last-child')
   if (status) status.textContent = boardHint(state, selecting)
 }
+function showPeerCards(player) {
+  const card = state.deck.find((c) => c.key === player.card)
+  const mine = state.players.find((p) => p.id === state.me)
+  const toggle =
+    mine.status === 'playing' && !state.tried.includes(card.key)
+      ? act(
+          'toggle:' + card.key,
+          state.hidden.includes(card.key) ? 'เปิดคืนบนชั้นของฉัน' : 'พับบนชั้นของฉัน',
+          'primary mint',
+        )
+      : ''
+  dialog(
+    'การ์ดของ ' + e(player.name),
+    '<div class="peer-card">' +
+      art(card.key) +
+      '<div><b>' +
+      e(card.name) +
+      '</b>' +
+      toggle +
+      '</div></div><section class="peer-folds" data-seat="' +
+      player.seat +
+      '"><b role="status"></b><ul></ul></section>',
+  )
+  updatePeerCards(player)
+}
+function updatePeerCards(player, folded = foldedCards(state.deck, player)) {
+  const panel = modal.querySelector('.peer-folds')
+  if (!panel || Number(panel.dataset.seat) !== player.seat) return
+  panel.querySelector('b').textContent = folded.length
+    ? 'พับไว้ ' + folded.length + ' จาก ' + state.deck.length + ' ใบ'
+    : 'ยังไม่ได้พับการ์ด'
+  panel.querySelector('ul').innerHTML = folded
+    .map((c) => '<li>' + art(c.key) + '<span>' + e(c.name) + '</span></li>')
+    .join('')
+}
 function message(msg) {
   if (msg.type === 'emote' && emotes[msg.value]) {
     effect('emote-' + emotes[msg.value], 0, 0.33)
@@ -250,7 +286,15 @@ function message(msg) {
     return
   }
   if (msg.type === 'reach') {
-    stage.then((room) => room?.reach(msg.id, msg.at))
+    if (state?.phase !== 'play' || msg.turn !== state.turn || msg.id === state.me) return
+    const player = state.players.find((p) => p.id === msg.id)
+    if (!player) return
+    player.folded = msg.folded
+    stage.then((room) => room?.reach(player, msg.at))
+    const folded = foldedCards(state.deck, player)
+    const label = app.querySelector('.opponent[data-seat="' + player.seat + '"] .their-card')
+    if (label) label.dataset.folded = folded.length
+    if (modal.open) updatePeerCards(player, folded)
     return
   }
   if (msg.type === 'pose') {
@@ -294,7 +338,7 @@ function message(msg) {
     state.phase !== old?.phase ||
     state.guessing?.at !== old?.guessing?.at ||
     state.event?.id !== old?.event?.id
-  // A private flip only changes my board. Keep the canvas, scroll and keyboard focus.
+  // An owner's acknowledgement only changes their own board.
   if (
     !changed &&
     state.phase === 'play' &&
@@ -606,20 +650,8 @@ document.addEventListener('click', async (ev) => {
       pick(key)
       break
     case 'see': {
-      const c = state.deck.find((c) => c.key === key)
-      dialog(
-        'การ์ดของเพื่อน',
-        '<div class="confirm">' +
-          art(key) +
-          '<b>' +
-          e(c.name) +
-          '</b></div>' +
-          act(
-            'toggle:' + key,
-            state.hidden.includes(key) ? 'เปิดการ์ดคืน' : 'คว่ำใบนี้บนกระดาน',
-            'primary mint',
-          ),
-      )
+      const player = state.players.find((p) => p.id !== state.me && p.card === key)
+      if (player) showPeerCards(player)
       break
     }
     case 'toggle':

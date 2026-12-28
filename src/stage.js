@@ -9,6 +9,7 @@ import { rig, pose } from './puppet.js'
 import { moment, smooth } from './motion.js'
 import { envelope } from './deal.js'
 import { particles } from './reveal.js'
+import { peerRacks } from './peer-racks.js'
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const shirtColors = [
@@ -169,7 +170,6 @@ function batch(group) {
       list.forEach((m) => m.removeFromParent())
       const m = new T.Mesh(merged, mat)
       m.userData.batched = true
-      if (list[0].userData.dealt) m.userData.dealt = true
       group.add(m)
     }
     geos.forEach((g) => g.dispose())
@@ -177,6 +177,7 @@ function batch(group) {
 }
 function disposeBatch(group) {
   group.traverse((m) => {
+    if (m.isInstancedMesh) m.dispose()
     if (m.userData.batched) m.geometry.dispose()
   })
   group.clear()
@@ -386,12 +387,13 @@ function rack(group, rows, cols, width, depth, rise, filled) {
 }
 // The high edge is at the center of the table. Each successive step
 // descends towards its owner, with the question mark facing the other seats.
-function opponentRack(rail, seats, size, playing, name, opening) {
+function opponentRack(rail, seats, size, player, peers, opening) {
+  const { name } = player
+  rail.updateMatrix()
   const cols = size === 24 ? 8 : 6
   const rows = size === 12 ? 2 : 3
   const wood = paint(0x713126, roomMap('wood'))
   const lip = paint(0xffce5a, null, true)
-  const back = paint(0xeab676, backs())
   const slope = Math.tan(pi / Math.max(5, seats))
   const span = Math.min(0.78, 1.46 * slope)
   box(rail, wood, 0, 0.101, 0.002, span, 0.202, 0.022)
@@ -410,18 +412,13 @@ function opponentRack(rail, seats, size, playing, name, opening) {
     const width = Math.min(0.88, 0.6 + row * 0.097 + (8 - seats) * 0.046)
     box(rail, wood, 0, high / 2, z + 0.078, width, high, 0.156)
     box(rail, lip, 0, high - 0.004, z + 0.156, width - 0.006, 0.005, 0.005)
-    if (playing)
+    if (peers)
       for (let j = 0; j < cols; j++) {
         const x = ((j - (cols - 1) / 2) * width) / cols
         const cw = Math.min(0.094, (width / cols) * 0.9)
         const ch = Math.min(0.112, cw * 1.32)
         opening?.slot(rail, x, high + 0.002, z + 0.024, cw, ch, row * cols + j)
-        const card = add(rail, new T.Group(), x, high + 0.002, z + 0.024)
-        card.rotation.x = -0.065
-        const reverse = panel(card, back, 0, ch / 2, 0, cw, ch)
-        reverse.rotation.y = pi
-        reverse.userData.dealt = true
-        panel(card, paint(0xffefce, backs(), true), 0, ch / 2, 0.001, cw, ch).userData.dealt = true
+        peers.slot(player, rail, row * cols + j, x, high + 0.002, z + 0.024, cw, ch)
       }
   }
   shadow(rail, 0, 0.002, 0.27, 1, 0.85)
@@ -667,6 +664,7 @@ export async function initStage(canvas, sendPose, speakers, notify, sensitivity 
     deck = [],
     actors = [],
     builtFor,
+    peers,
     faces,
     tiles = [],
     current,
@@ -1092,6 +1090,11 @@ export async function initStage(canvas, sendPose, speakers, notify, sensitivity 
     if (updateRails) {
       opening?.clear()
       disposeBatch(rails)
+      const count = people.length * deck.length
+      peers =
+        mode === 'play' && count
+          ? peerRacks(count, paint(0xeab676, backs()), paint(0xffefce, backs(), true))
+          : null
       builtFor = actors
     }
     disposeBatch(rackGroup)
@@ -1147,8 +1150,8 @@ export async function initStage(canvas, sendPose, speakers, notify, sensitivity 
           rail,
           count,
           deck.length || me.config.size,
-          mode === 'play',
-          a.player.name,
+          a.player,
+          peers,
           me.dealAt != null ? opening : null,
         )
       }
@@ -1215,18 +1218,10 @@ export async function initStage(canvas, sendPose, speakers, notify, sensitivity 
     }
     if (updateRails) {
       batch(rails)
-      // Merged panels leave an empty transform at each hinge. Do not traverse
-      // those 168 empty groups every time the puppets move.
-      rails.traverse((rail) => {
-        if (!rail.isGroup) return
-        for (let i = rail.children.length - 1; i >= 0; i--) {
-          const obj = rail.children[i]
-          if (obj.isGroup && !obj.children.length) rail.remove(obj)
-        }
-      })
+      if (peers) rails.add(peers.mesh)
       freezeLocal(rails)
     }
-    for (const m of rails.children) if (m.userData.dealt) m.visible = me?.dealAt == null || !opening
+    if (peers) peers.mesh.visible = me.dealAt == null || !opening
     scene.traverse(prepareLighting)
     scene.updateMatrixWorld()
     placeControls()
@@ -1349,6 +1344,7 @@ export async function initStage(canvas, sendPose, speakers, notify, sensitivity 
     }
     animateButtons(time, blend)
     const dealing = me.dealAt != null
+    if (!dealing) peers?.tick(blend)
     // Only snapshots or a rebuilt rack can change the destination of a card.
     if (!dealing && (tileState !== me || renderedTiles !== tiles)) {
       tileState = me
@@ -1482,9 +1478,10 @@ export async function initStage(canvas, sendPose, speakers, notify, sensitivity 
       a.emoteAt = at
       a.emote = value
     },
-    reach(id, at) {
-      const a = actors.find((actor) => actor.player.id === id)
+    reach(player, at) {
+      const a = actors.find((actor) => actor.player.id === player.id)
       if (a && mode === 'play') {
+        peers?.sync(player)
         a.reachAt = at
         a.reachSide = at % 2 === 0 ? 1 : -1
       }
@@ -1679,7 +1676,7 @@ export async function initStage(canvas, sendPose, speakers, notify, sensitivity 
     // Swap the flying backs for the already batched racks without rebuilding
     // the scene or uploading 24 card faces at the start of the first turn.
     if (!rebuild && me?.dealAt != null && state?.dealAt == null) {
-      for (const m of rails.children) if (m.userData.dealt) m.visible = true
+      if (peers) peers.mesh.visible = true
       for (const { pivot, slot } of tiles) {
         pivot.visible = true
         pivot.position.copy(slot)
@@ -1705,6 +1702,7 @@ export async function initStage(canvas, sendPose, speakers, notify, sensitivity 
     const captions = el.querySelectorAll('.opponent')
     actors.forEach((a, i) => {
       a.player = group[i]
+      if (!rebuild) peers?.sync(a.player)
       if (a.player.id === state?.me) {
         const data = deck.find((c) => c.key === a.player.card)
         a.paper.material = paint(0xffedc2, data ? cardMap(data.key, data.name) : backs(), true)
