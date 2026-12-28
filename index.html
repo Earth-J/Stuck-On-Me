@@ -16,7 +16,9 @@
         !tablet &&
         (/iPhone|iPod|Android.+Mobile|Windows Phone/i.test(ua) ||
           navigator.userAgentData?.mobile ||
-          (navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) <= 600))
+          (navigator.maxTouchPoints > 0 &&
+            matchMedia('(pointer: coarse)').matches &&
+            Math.min(screen.width, screen.height) <= 600))
       if (phone) document.documentElement.classList.add('phone')
     </script>
     <style>

@@ -13,6 +13,41 @@ const click = (page, cmd) =>
     .locator('[data-do="' + cmd + '"]')
     .first()
     .click()
+// Aim with pointer-only drags even when the WebView advertises Touch Events,
+// then use a real tap on the pad. No direct clicks through the touch surface.
+async function selectOnPad(page, cmd) {
+  if (!(await page.locator('#look-pad').isVisible())) return click(page, cmd)
+  const button = page.locator('[data-do="' + cmd + '"]').first()
+  await page.keyboard.press('Home')
+  await button.waitFor()
+  for (let i = 0; i < 5; i++) {
+    await page.waitForTimeout(260)
+    if (await button.evaluate((el) => el.matches('.aimed'))) break
+    await button.evaluate((el) => {
+      const pad = document.getElementById('look-pad')
+      const box = el.getBoundingClientRect()
+      const x = innerWidth * 0.8,
+        y = innerHeight * 0.6
+      const dx = (innerWidth / 2 - box.left - box.width / 2) * 0.82
+      const dy = (innerHeight / 2 - box.top - box.height / 2) * 0.73
+      const send = (type, clientX, clientY) =>
+        pad.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            pointerType: 'touch',
+            pointerId: 7,
+            clientX,
+            clientY,
+          }),
+        )
+      send('pointerdown', x, y)
+      send('pointermove', x + dx, y + dy)
+      send('pointerup', x + dx, y + dy)
+    })
+  }
+  await page.locator('[data-do="' + cmd + '"].aimed').waitFor()
+  await page.touchscreen.tap(740, 194)
+}
 const watch = (page) => {
   page.setDefaultTimeout(isWebKit ? 30000 : 12000)
   page.on('pageerror', (err) => errors.push(err.message))
@@ -160,6 +195,7 @@ try {
       'PASS automatic free look and hidden cursor on entry, native capture',
       await a.evaluate(() => !!document.pointerLockElement),
     )
+    if (!isWebKit) assert.ok(await a.evaluate(() => !!document.pointerLockElement))
     await a.keyboard.press('Escape')
     await a.waitForSelector('body.free-look', { state: 'detached' })
     await a.mouse.move(300, 150)
@@ -178,11 +214,6 @@ try {
   if (!isWebKit) {
     if (await b.locator('body.immersive').count()) {
       const touch = await b.context().newCDPSession(b)
-      const event = (type, y) =>
-        touch.send('Input.dispatchTouchEvent', {
-          type,
-          touchPoints: y == null ? [] : [{ x: y === 260 ? 120 : 99, y }],
-        })
       // A right-side swipe used to cancel a tap without moving the lens.
       const right = (type, x, y) =>
         touch.send('Input.dispatchTouchEvent', {
@@ -197,9 +228,9 @@ try {
       await b.keyboard.press('Home')
       await b.waitForTimeout(420)
       console.log('PASS right swipe turns without a click')
-      await event('touchStart', 260)
-      await event('touchMove', 213)
-      await event('touchEnd')
+      await right('touchStart', 642, 260)
+      await right('touchMove', 621, 213)
+      await right('touchEnd')
       await b.waitForTimeout(440)
       const card = b.locator('.tile.aimed')
       await card.waitFor()
@@ -215,6 +246,7 @@ try {
       await b.touchscreen.tap(712, 248)
       await b.waitForSelector('.tile.down', { state: 'detached' })
       const slider = b.locator('.zoom-rail input')
+      assert.equal(await slider.inputValue(), '1')
       const bounds = await slider.boundingBox()
       await b.touchscreen.tap(bounds.x + bounds.width / 2, bounds.y + bounds.height * 0.25)
       await b.waitForTimeout(240)
@@ -305,8 +337,8 @@ try {
     assert.equal(await b.locator('.personal-result').count(), 0)
   }
   await b.waitForSelector('[data-do="guess"]')
-  await click(b, 'guess')
-  await click(b, secretA.replace('see:', 'card:'))
+  await selectOnPad(b, 'guess')
+  await selectOnPad(b, secretA.replace('see:', 'card:'))
   await click(b, secretA.replace('see:', 'submit:'))
   if (!isWebKit) {
     await a.waitForSelector('.spotlight.locked')
@@ -337,7 +369,7 @@ try {
   await a.waitForSelector('.play:not(.opening)')
   if (await a.locator('body.immersive').count()) {
     await a.waitForSelector('body.free-look')
-    await a.keyboard.press('KeyL')
+    await a.keyboard.press('Escape')
     await a.waitForSelector('body.free-look', { state: 'detached' })
   }
   await screens(a, 'play')
@@ -417,6 +449,22 @@ try {
   await click(a, 'pass')
   await a.waitForSelector('.opponent.asking')
   console.log('PASS practice with bots')
+  if (!isWebKit && (await a.locator('body.immersive').count())) {
+    // A resumed session enters play without the host's Start click, as a
+    // guest joining from Discord would. L must capture without firing.
+    // A small desktop window on a touchscreen PC still uses a fine pointer.
+    await a.addInitScript(() => {
+      Object.defineProperty(navigator, 'maxTouchPoints', { value: 10 })
+    })
+    await a.reload()
+    assert.equal(await a.locator('html.phone').count(), 0)
+    await a.waitForSelector('body.free-look.needs-lock .cast.ready', { state: 'attached' })
+    assert.equal(await a.evaluate(() => !!document.pointerLockElement), false)
+    await a.keyboard.press('KeyL')
+    await a.waitForFunction(() => document.pointerLockElement?.matches('.room-canvas'))
+    assert.equal(await a.locator('.tile.down').count(), 0)
+    console.log('PASS native capture with L on a session entered without a click')
+  }
   await a.close()
   const host = await browser.newPage()
   watch(host)
@@ -503,7 +551,7 @@ try {
     // A sandboxed Activity host can deny Pointer Lock. The fallback still
     // needs to track movement and release before a menu is clicked.
     await frame.locator('.play:not(.opening)').waitFor({ state: 'attached' })
-    await frame.locator('body.free-look').waitFor()
+    await frame.locator('body.free-look.lock-denied').waitFor()
     assert.equal(await frame.locator('body').evaluate((el) => getComputedStyle(el).cursor), 'none')
     await frame.locator('body').evaluate(() => {
       window.dispatchEvent(new MouseEvent('mousemove', { clientX: 60, clientY: 200 }))

@@ -54,15 +54,26 @@ html:has(body.immersive.free-look),
 .immersive.free-look * {
   cursor: none !important;
 }
+#look-pad {
+  display: none;
+}
+.immersive.touch-look #look-pad {
+  display: block;
+  position: fixed;
+  inset: 0 0 0 50%;
+  z-index: 3;
+  pointer-events: auto;
+}
+.immersive.touch-look #look-pad,
 .immersive.touch-look #app {
   touch-action: none;
   overscroll-behavior: none;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
-  pointer-events: auto;
 }
-.immersive.touch-look #app .tile:disabled {
+/* On touch screens the reticle activates 3D objects. Keep menus above the pad. */
+.immersive.touch-look #app :is(.tile, .their-card, [data-cap], .question) {
   pointer-events: none;
 }
 .free-look .control-hint {
@@ -71,6 +82,12 @@ html:has(body.immersive.free-look),
 .free-look .control-hint:after {
   content: 'Esc ปล่อยเมาส์';
   font-size: clamp(11px, 1.55vh, 20px);
+}
+.needs-lock .control-hint:after {
+  content: 'L ล็อกเมาส์ · Esc เมนู';
+}
+.lock-denied .control-hint:after {
+  content: 'ชิดขอบเพื่อหมุน · Esc เมนู';
 }
 .immersive .tile {
   contain: layout style size;
