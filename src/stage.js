@@ -1540,6 +1540,7 @@ export function initStage(canvas, sendPose, speakers, notify, sensitivity = () =
   document.addEventListener('pointerlockchange', dismissName)
   canvas.addEventListener('webglcontextlost', (ev) => {
     ev.preventDefault()
+    input.release()
     document.body.classList.remove('immersive')
   })
   canvas.addEventListener('webglcontextrestored', () => {
@@ -1551,7 +1552,8 @@ export function initStage(canvas, sendPose, speakers, notify, sensitivity = () =
     current = el
     baseBoard = null
     const cinematic = !!(state?.guessing || state?.event)
-    input.mount(el?.querySelector('.play'), cinematic || state?.dealAt != null)
+    const surface = state?.kind === 'discord' ? '.play, .lobby' : '.play'
+    input.mount(el?.querySelector(surface), cinematic || state?.dealAt != null)
     aimDirty = true
     if (!el) {
       document.body.classList.remove('immersive')
@@ -1672,7 +1674,6 @@ export function initStage(canvas, sendPose, speakers, notify, sensitivity = () =
       spinEnd =
         spinFrom + wrap((-player.seat * 2 * pi) / state.seatCount - spinFrom) + (deal ? 2 * pi : 0)
     }
-    if (!canvas.isConnected) document.body.prepend(canvas)
     canvas.hidden = false
     bubble = el.querySelector('.guess-bubble')
     award = el.querySelector('.point-pop')

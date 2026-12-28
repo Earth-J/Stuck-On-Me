@@ -29,7 +29,7 @@ async function selectOnPad(page, cmd) {
       const x = innerWidth * 0.8,
         y = innerHeight * 0.6
       const dx = (innerWidth / 2 - box.left - box.width / 2) * 0.82
-      const dy = (innerHeight / 2 - box.top - box.height / 2) * 0.73
+      const dy = (box.top + box.height / 2 - innerHeight / 2) * 0.73
       const send = (type, clientX, clientY) =>
         pad.dispatchEvent(
           new PointerEvent(type, {
@@ -214,7 +214,7 @@ try {
     await a.mouse.move(810, 290, { steps: 9 })
     await a.mouse.up()
     await b.waitForTimeout(1200)
-    assert.ok(peerPoses.some((m) => m.yaw < -0.6 && m.pitch < -0.1))
+    assert.ok(peerPoses.some((m) => m.yaw < -0.6 && m.pitch > 0.1))
     await b.screenshot({ path: '.check/peer-looking.png' })
     await a.keyboard.press('Home')
     await b.waitForTimeout(450)
@@ -267,10 +267,24 @@ try {
       await b.keyboard.press('Home')
       await b.waitForTimeout(350)
       console.log('PASS guest touch sensitivity changes camera travel independently of zoom')
-      await right('touchStart', 642, 260)
-      await right('touchMove', 621, 213)
+      const cardY = () =>
+        b
+          .locator('.tile')
+          .nth(11)
+          .evaluate((el) => el.getBoundingClientRect().y)
+      const initialY = await cardY()
+      await right('touchStart', 642, 245)
+      await right('touchMove', 642, 215)
+      await right('touchEnd')
+      await b.waitForTimeout(420)
+      assert.ok((await cardY()) > initialY + 10, 'swipe up looks above the rack')
+      await b.keyboard.press('Home')
+      await b.waitForTimeout(350)
+      await right('touchStart', 642, 213)
+      await right('touchMove', 621, 260)
       await right('touchEnd')
       await b.waitForTimeout(440)
+      assert.ok((await cardY()) < initialY - 10, 'swipe down looks at the rack')
       const card = b.locator('.tile.aimed')
       await card.waitFor()
       assert.equal(
@@ -507,6 +521,7 @@ try {
   await a.close()
   const host = await browser.newPage()
   watch(host)
+  let instance = 'i-tests'
   // Simulate Discord's parent only. The iframe runs the real production SDK.
   await host.route('**/test-frame', (route) =>
     route.fulfill({
@@ -531,18 +546,82 @@ try {
         ev.source.postMessage([1,{cmd:p.cmd,nonce:p.nonce,evt:null,data}],ev.origin)
       })
     </script>
-    <iframe width="1050" height="690" src="/?frame_id=frame1&instance_id=i-tests&platform=desktop&guild_id=123&channel_id=456"></iframe>`,
+    <iframe width="1050" height="690" src="/?frame_id=frame1&instance_id=${instance}&platform=desktop&guild_id=123&channel_id=456"></iframe>`,
     }),
   )
+  const frame = host.frameLocator('iframe')
+  const joinPeer = async () => {
+    const auth = await fetch(server.url + '/api/token', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code: '101', instance }),
+    }).then((r) => r.json())
+    const peer = new WebSocket(server.url.replace('http', 'ws') + '/ws')
+    await once(peer, 'open')
+    const joined = once(peer, 'message')
+    peer.send(JSON.stringify({ type: 'discord', ticket: auth.ticket, look: 5 }))
+    await joined
+    return peer
+  }
+  if (!isWebKit) {
+    const canvasLocked = () =>
+      frame.locator('.room-canvas').evaluate((el) => document.pointerLockElement === el)
+    const lockedClick = async (cmd) => {
+      await frame.locator('[data-do="' + cmd + '"]').evaluate((button) => {
+        const from = document.querySelector('#lobby-pointer').getBoundingClientRect()
+        const to = button.getBoundingClientRect()
+        window.dispatchEvent(
+          new MouseEvent('mousemove', {
+            movementX: to.x + to.width / 2 - from.x - from.width / 2,
+            movementY: to.y + to.height / 2 - from.y - from.height / 2,
+          }),
+        )
+      })
+      await frame.locator('.lobby-hover[data-do="' + cmd + '"]').waitFor()
+      await host.mouse.down()
+      await host.mouse.up()
+    }
+    for (const role of ['host', 'guest']) {
+      instance = 'lock-' + role
+      const owner = role === 'guest' ? await joinPeer() : null
+      await host.goto(server.url + '/test-frame')
+      await click(frame, 'discord')
+      await frame.locator('#lobby-pointer').waitFor()
+      assert.ok(await canvasLocked())
+      if (owner) {
+        // Only the other client interacts after the guest's Start click.
+        await host.waitForTimeout(5200)
+        assert.ok(await canvasLocked())
+        owner.send(JSON.stringify({ type: 'start' }))
+      } else {
+        await lockedClick('add')
+        await frame.locator('.roster .player').nth(1).waitFor()
+        await lockedClick('start')
+      }
+      await frame.locator('.play:not(.opening)').waitFor({ state: 'attached' })
+      assert.ok(await canvasLocked())
+      assert.equal(await frame.locator('#lobby-pointer').isVisible(), false)
+      await host.keyboard.press('Escape')
+      await frame.locator('body.free-look').waitFor({ state: 'detached' })
+      assert.equal(await canvasLocked(), false)
+      owner?.close()
+      console.log('PASS Discord Start keeps native lock through lobby and deal for', role)
+    }
+    instance = 'i-tests'
+  }
   let connections = 0
   host.on('websocket', () => connections++)
   await host.goto(server.url + '/test-frame')
-  const frame = host.frameLocator('iframe')
   await frame.getByRole('button', { name: 'เริ่มเกม', exact: true }).waitFor()
   await frame.getByText('Player100', { exact: true }).waitFor()
   assert.equal(connections, 0)
   assert.equal(await frame.locator('.lobby,.play').count(), 0)
   await host.locator('iframe').screenshot({ path: '.check/discord-menu.png' })
+  if (await frame.locator('.room-canvas').count()) {
+    await frame.locator('.room-canvas').evaluate((canvas) => {
+      canvas.requestPointerLock = () => Promise.reject(new DOMException('Denied', 'SecurityError'))
+    })
+  }
   await click(frame, 'discord')
   await frame.locator('.lobby').waitFor({ state: 'attached' })
   assert.equal(connections, 1)
@@ -563,20 +642,8 @@ try {
     ['SPEAKING_STOP', '456'],
     ['SPEAKING_START', '456'],
   ])
-  const auth = await fetch(server.url + '/api/token', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ code: '101', instance: 'i-tests' }),
-  }).then((r) => r.json())
-  const peer = new WebSocket(server.url.replace('http', 'ws') + '/ws')
-  await once(peer, 'open')
-  peer.send(JSON.stringify({ type: 'discord', ticket: auth.ticket, look: 5 }))
+  const peer = await joinPeer()
   await frame.locator('.roster .player').nth(1).waitFor()
-  if (await frame.locator('body.immersive').count()) {
-    await frame.locator('.room-canvas').evaluate((canvas) => {
-      canvas.requestPointerLock = () => Promise.reject(new DOMException('Denied', 'SecurityError'))
-    })
-  }
   await click(frame, 'start')
   await frame.locator('.opponent').waitFor()
   if ((await frame.locator('body.immersive').count()) || !isWebKit) {

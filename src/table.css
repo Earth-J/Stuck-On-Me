@@ -115,6 +115,25 @@ html:has(body.immersive.free-look),
 .immersive.free-look * {
   cursor: none !important;
 }
+#lobby-pointer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 40;
+  width: 14px;
+  height: 14px;
+  background: #ffb627;
+  border: 2px solid #fff8d9;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px #43200f,
+    0 2px 6px #0009;
+  pointer-events: none;
+}
+.lobby-hover {
+  outline: 3px solid #fff3bc;
+  outline-offset: 2px;
+}
 #look-pad {
   display: none;
 }

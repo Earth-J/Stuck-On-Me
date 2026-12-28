@@ -176,7 +176,7 @@ try {
         event('pointerdown', 0, 0)
         function sweep(t) {
           const s = (t - start) / 1000
-          event('pointermove', 0.13 * Math.sin(s * 4), -0.16 - 0.06 * Math.cos(s * 3))
+          event('pointermove', 0.13 * Math.sin(s * 4), 0.16 + 0.06 * Math.cos(s * 3))
           window.move = requestAnimationFrame(sweep)
         }
         window.move = requestAnimationFrame(sweep)

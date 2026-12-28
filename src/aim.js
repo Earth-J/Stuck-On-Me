@@ -9,12 +9,13 @@ export function tableInput(canvas, { look, center, zoom, notify, sensitivity }) 
     slider,
     target,
     drag,
+    lobby = false,
     cinematic = false,
     latch = false,
     pending = false
   const locked = () => document.pointerLockElement === canvas
   const aiming = () => locked() || latch
-  const enabled = () => !cinematic && available() && body.classList.contains('immersive')
+  const enabled = () => !lobby && !cinematic && available() && body.classList.contains('immersive')
   const world = (e) =>
     !e.target.closest('dialog, input, .zoom-rail, button:not(.tile,.their-card,[data-cap])')
   const touch = matchMedia('(pointer: coarse)')
@@ -50,8 +51,8 @@ export function tableInput(canvas, { look, center, zoom, notify, sensitivity }) 
     reticle.classList.toggle('over', !!el)
     hint.textContent = name || ''
   }
-  // A guest may already be at the table before interacting with the iframe.
-  // Keep free look and native pointer lock separate in that case.
+  // Native pointer lock can be denied by the embedding client. Keep its
+  // state separate from the fallback free look used at the table.
   let auto = false,
     captured = false,
     denied = false,
@@ -62,11 +63,39 @@ export function tableInput(canvas, { look, center, zoom, notify, sensitivity }) 
     lastY
   let finger
   const available = () => root?.isConnected && !document.hidden && !modal.open && !app.inert
+  // Keep the original lock across the lobby. While locked, the browser
+  // sends mouse events to the canvas instead of the controls under it.
+  const pointer = document.createElement('i')
+  pointer.id = 'lobby-pointer'
+  pointer.hidden = true
+  pointer.setAttribute('aria-hidden', 'true')
+  body.append(pointer)
+  let pointerX = innerWidth / 2,
+    pointerY = innerHeight / 2,
+    hovered
+  const underPointer = () => document.elementFromPoint(pointerX, pointerY)
+  function movePointer(dx = 0, dy = 0) {
+    pointerX = Math.max(0, Math.min(innerWidth - 1, pointerX + dx))
+    pointerY = Math.max(0, Math.min(innerHeight - 1, pointerY + dy))
+    const button = pointer.hidden ? null : underPointer()?.closest('button:enabled')
+    if (hovered !== button) {
+      hovered?.classList.remove('lobby-hover')
+      hovered = button
+      hovered?.classList.add('lobby-hover')
+    }
+    pointer.style.transform = `translate3d(${pointerX}px,${pointerY}px,0) translate(-50%,-50%)`
+  }
+  window.addEventListener('resize', () => {
+    if (!pointer.hidden) movePointer()
+  })
   function updateCursor() {
-    body.classList.toggle('free-look', !!root && aiming())
-    body.classList.toggle('needs-lock', !!root && latch && !locked() && !denied)
-    body.classList.toggle('lock-denied', !!root && latch && !locked() && denied)
-    body.classList.toggle('touch-look', !!root && usingTouch)
+    const playing = !!root && !lobby
+    body.classList.toggle('free-look', playing && aiming())
+    body.classList.toggle('needs-lock', playing && latch && !locked() && !denied)
+    body.classList.toggle('lock-denied', playing && latch && !locked() && denied)
+    body.classList.toggle('touch-look', playing && usingTouch)
+    pointer.hidden = !(lobby && captured && locked() && available())
+    if (!pointer.hidden || hovered) movePointer()
   }
   function clearMotion() {
     drag = lastX = lastY = null
@@ -88,7 +117,7 @@ export function tableInput(canvas, { look, center, zoom, notify, sensitivity }) 
     pending = false
     denied = true
     updateCursor()
-    if (latch && available()) notify('เลื่อนเมาส์ชิดขอบเพื่อหมุนต่อ · Esc เพื่อใช้เมนู')
+    if (!lobby && latch && available()) notify('เลื่อนเมาส์ชิดขอบเพื่อหมุนต่อ · Esc เพื่อใช้เมนู')
   }
   function lock(gesture = true) {
     if (!available() && !entryTimer) return
@@ -104,12 +133,26 @@ export function tableInput(canvas, { look, center, zoom, notify, sensitivity }) 
       fallback()
     }
   }
-  // Request capture synchronously in the host's own click. A round trip
-  // through the game server can outlast the browser's transient activation.
+  // Both host and guests click Discord Start before the server assigns
+  // seats. Request lock in that gesture, before the network round trip.
   function lockOnStart(e) {
-    if (root || usingTouch || !e.isTrusted || modal.open || app.inert || entryTimer) return
+    if (
+      (root && !lobby) ||
+      usingTouch ||
+      !e.isTrusted ||
+      modal.open ||
+      app.inert ||
+      entryTimer ||
+      locked() ||
+      pending
+    )
+      return
     const cmd = e.target.closest?.('button[data-do]:enabled')?.dataset.do
-    if (!['start', 'solo', 'next', 'again'].includes(cmd)) return
+    if (!['discord', 'start', 'solo', 'next', 'again'].includes(cmd)) return
+    if (cmd === 'discord' && e.detail) {
+      pointerX = e.clientX
+      pointerY = e.clientY
+    }
     denied = false
     entryTimer = setTimeout(() => release(), 5000)
     lock()
@@ -147,6 +190,7 @@ export function tableInput(canvas, { look, center, zoom, notify, sensitivity }) 
   focusObserver.observe(app, { attributeFilter: ['inert'] })
 
   window.addEventListener('mousemove', (e) => {
+    if (!pointer.hidden) return movePointer(e.movementX, e.movementY)
     if (!aiming() || !enabled()) return
     const x = e.clientX,
       y = e.clientY
@@ -176,6 +220,14 @@ export function tableInput(canvas, { look, center, zoom, notify, sensitivity }) 
   window.addEventListener(
     'click',
     (e) => {
+      if (lobby) {
+        if (!pointer.hidden && e.detail && e.target === canvas) {
+          e.preventDefault()
+          e.stopImmediatePropagation()
+          underPointer()?.closest('button:enabled')?.click()
+        }
+        return
+      }
       if (
         !e.detail ||
         e.target.closest?.('dialog') ||
@@ -214,7 +266,7 @@ export function tableInput(canvas, { look, center, zoom, notify, sensitivity }) 
     f.moving = true
     f.x = x
     f.y = y
-    pan(-dx, -dy, true)
+    pan(-dx, dy, true)
   }
   function endFinger(source, id, x, y, cancel) {
     const f = finger
@@ -265,6 +317,7 @@ export function tableInput(canvas, { look, center, zoom, notify, sensitivity }) 
       }
       return
     }
+    if (lobby) return
     if (latch && !locked() && available()) lock()
     if (!enabled()) return
     if ((aiming() || world(e)) && e.button === 1) {
@@ -310,7 +363,7 @@ export function tableInput(canvas, { look, center, zoom, notify, sensitivity }) 
         drag.swept.add(tile)
         if (tile.classList.contains('down') !== drag.down) tile.click()
       }
-    } else pan(-dx, -dy, true)
+    } else pan(-dx, dy, true)
   })
   window.addEventListener('pointerup', (e) => {
     if (drag?.id !== e.pointerId) return
@@ -328,9 +381,15 @@ export function tableInput(canvas, { look, center, zoom, notify, sensitivity }) 
   window.addEventListener(
     'wheel',
     (e) => {
-      if (!enabled() || e.ctrlKey || !world(e) || !e.deltaY) return
-      e.preventDefault()
+      if (e.ctrlKey || !e.deltaY) return
       const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 240 : 1)
+      if (!pointer.hidden) {
+        e.preventDefault()
+        underPointer()?.closest('.settings, .roster, .members')?.scrollBy(0, dy)
+        return
+      }
+      if (!enabled() || !world(e)) return
+      e.preventDefault()
       changeZoom(magnification * Math.exp(-Math.max(-200, Math.min(200, dy)) * 0.0018))
     },
     { passive: false },
@@ -344,8 +403,8 @@ export function tableInput(canvas, { look, center, zoom, notify, sensitivity }) 
       locked() ? release() : lock()
       return
     }
-    if (latch && !locked() && !e.repeat && (e.code === 'Space' || e.key.startsWith('Arrow'))) lock()
     if (!enabled()) return
+    if (latch && !locked() && !e.repeat && (e.code === 'Space' || e.key.startsWith('Arrow'))) lock()
     if (e.key === 'Home') reset()
     if (e.code === 'KeyN' && !e.repeat) root.querySelector('[data-cap=pass]')?.click()
     if (e.key === 'ArrowLeft') look(-0.24 * innerHeight, 0, true)
@@ -366,12 +425,17 @@ export function tableInput(canvas, { look, center, zoom, notify, sensitivity }) 
   return {
     mount(el, playingAnimation) {
       setTarget(null)
-      const entering = el && !root
+      const nextLobby = !!el?.classList.contains('lobby')
+      const entering = el && (!root || lobby !== nextLobby)
       if (entering || playingAnimation || !el) clearMotion()
       root = el
+      lobby = nextLobby
       cinematic = playingAnimation
       if (!el) release()
-      else if (entering && !usingTouch) {
+      else if (lobby) {
+        clearTimeout(entryTimer)
+        entryTimer = null
+      } else if (entering && !usingTouch) {
         if (!entryTimer) denied = false
         clearTimeout(entryTimer)
         entryTimer = null

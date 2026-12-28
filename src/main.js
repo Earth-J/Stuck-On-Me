@@ -142,6 +142,8 @@ setInterval(count, 250)
 const canvas = document.createElement('canvas')
 canvas.className = 'room-canvas'
 canvas.setAttribute('aria-hidden', 'true')
+// Pointer lock needs a connected target even while the first models are loading.
+document.body.prepend(canvas)
 const stage = import('./stage.js')
   .then((mod) =>
     mod.initStage(
@@ -197,6 +199,7 @@ function render() {
     .then((room) => room?.mount(el ? app : null, s))
     .catch((err) => {
       console.warn('Using portraits', err)
+      stage.then((room) => room?.release())
       document.body.classList.remove('immersive')
       el?.classList.remove('ready')
     })
@@ -637,8 +640,9 @@ if (embedded) {
   const timeout = new Promise((_, reject) =>
     setTimeout(() => reject(Error('การเชื่อมต่อ Discord หมดเวลา')), 45000),
   )
-  Promise.race([identify(toast), timeout])
-    .then((name) => {
+  // Install the input handlers before the first Discord Start click.
+  Promise.all([Promise.race([identify(toast), timeout]), stage])
+    .then(([name]) => {
       profile.name = name
       render()
     })
