@@ -21,7 +21,7 @@ import {
   results,
   ranking,
   boardHint,
-  foldedCards,
+  foldedCount,
 } from './ui.js'
 import { workshop } from './workshop.js'
 
@@ -261,19 +261,16 @@ function showPeerCards(player) {
       toggle +
       '</div></div><section class="peer-folds" data-seat="' +
       player.seat +
-      '"><b role="status"></b><ul></ul></section>',
+      '"><b role="status"></b></section>',
   )
   updatePeerCards(player)
 }
-function updatePeerCards(player, folded = foldedCards(state.deck, player)) {
+function updatePeerCards(player, count = foldedCount(player)) {
   const panel = modal.querySelector('.peer-folds')
   if (!panel || Number(panel.dataset.seat) !== player.seat) return
-  panel.querySelector('b').textContent = folded.length
-    ? 'พับไว้ ' + folded.length + ' จาก ' + state.deck.length + ' ใบ'
+  panel.querySelector('b').textContent = count
+    ? 'พับไว้ ' + count + ' จาก ' + state.deck.length + ' ใบ'
     : 'ยังไม่ได้พับการ์ด'
-  panel.querySelector('ul').innerHTML = folded
-    .map((c) => '<li>' + art(c.key) + '<span>' + e(c.name) + '</span></li>')
-    .join('')
 }
 function message(msg) {
   if (msg.type === 'emote' && emotes[msg.value]) {
@@ -291,10 +288,10 @@ function message(msg) {
     if (!player) return
     player.folded = msg.folded
     stage.then((room) => room?.reach(player, msg.at))
-    const folded = foldedCards(state.deck, player)
+    const count = foldedCount(player)
     const label = app.querySelector('.opponent[data-seat="' + player.seat + '"] .their-card')
-    if (label) label.dataset.folded = folded.length
-    if (modal.open) updatePeerCards(player, folded)
+    if (label) label.dataset.folded = count
+    if (modal.open) updatePeerCards(player, count)
     return
   }
   if (msg.type === 'pose') {

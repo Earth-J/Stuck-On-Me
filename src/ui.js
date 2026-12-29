@@ -320,7 +320,15 @@ export function boardHint(s, selecting) {
       : 'กด L หรือคลิกโต๊ะเพื่อเล็ง'
   return action + ' · ' + (s.deck.length - s.hidden.length) + ' ใบ'
 }
-export const foldedCards = (deck, player) => deck.filter((_, i) => player.folded & (1 << i))
+export function foldedCount(player) {
+  let mask = player?.folded ?? 0
+  let count = 0
+  while (mask) {
+    mask &= mask - 1
+    count++
+  }
+  return count
+}
 export function play(s, sound, selecting) {
   const me = s.players.find((p) => p.id === s.me)
   const mine = s.me === s.asker,
@@ -337,7 +345,7 @@ export function play(s, sound, selecting) {
     people
       .map((p) => {
         const c = s.deck.find((c) => c.key === p.card)
-        const count = foldedCards(s.deck, p).length
+        const count = foldedCount(p)
         return (
           '<div class="opponent ' +
           (s.asker === p.id ? 'asking' : '') +
@@ -348,7 +356,7 @@ export function play(s, sound, selecting) {
             'see:' + p.card,
             art(p.card) + '<span>' + e(c.name) + '</span>',
             'their-card',
-            'title="ดูการ์ดและใบที่เพื่อนพับไว้" data-folded="' + count + '"',
+            'title="ดูการ์ดของเพื่อน" data-folded="' + count + '"',
           ) +
           '<small>' +
           (p.bot ? '' : i('Mic')) +

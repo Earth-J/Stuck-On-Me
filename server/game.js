@@ -62,6 +62,7 @@ function seat(profile, bot = false) {
     status: 'waiting',
     lives: 0,
     hidden: new Set(),
+    rackOrder: [],
     clues: [],
     tried: [],
   }
@@ -179,6 +180,7 @@ export class Room {
         status: 'waiting',
         card: null,
         hidden: new Set(),
+        rackOrder: [],
         clues: [],
         tried: [],
         lives: 0,
@@ -199,6 +201,7 @@ export class Room {
         lives: this.config.lives,
         status: 'playing',
         hidden: new Set(),
+        rackOrder: shuffle(this.deck.map((_, index) => index)),
         tried: [],
         clues: [],
         gained: 0,
@@ -416,8 +419,9 @@ export class Room {
     } else return false
     return true
   }
-  // All seats share the same ordered deck (at most 24 slots). Share the
-  // visible hinges only, never a mapping from hidden slots to secret answers.
+  // Map each folded card through the player's secret per-round slot order so
+  // peers see accurate 3D rack counts and reversals without learning which
+  // cards were folded.
   foldedMask(player) {
     let mask = 0
     for (let i = 0; i < this.deck.length; i++) {
@@ -425,7 +429,8 @@ export class Room {
       if (!player.hidden.has(key)) continue
       // The owner's rack lifts the answer once it has been revealed.
       if (player.status !== 'playing' && player.card === key) continue
-      mask |= 1 << i
+      const slot = player.rackOrder?.[i] ?? i
+      mask |= 1 << slot
     }
     return mask
   }

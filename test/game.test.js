@@ -253,7 +253,22 @@ test('Folded slots are shared without changing other boards or disclosing a secr
   assert.equal(room.view(guest).players[0].card, host.card)
   assert.equal(move(guest, 'guess', null, guest.card), false)
   assert.equal(move(host, 'hide', true, guest.card), 'board')
-  assert.equal(room.view(guest).players[0].folded, 1 << room.deck.indexOf(guest.card))
+  const mask = room.view(guest).players[0].folded
+  assert.equal(room.view(guest).players[0].rackOrder, undefined)
+  assert.equal(host.rackOrder.length, room.deck.length)
+  assert.equal(new Set(host.rackOrder).size, room.deck.length)
+  assert.ok(host.rackOrder.every((slot) => Number.isInteger(slot) && slot >= 0 && slot < room.deck.length))
+  assert.ok(mask > 0 && (mask & (mask - 1)) === 0)
+  assert.equal(mask, 1 << host.rackOrder[room.deck.indexOf(guest.card)])
+  let scrambled = false
+  for (let i = 0; i < 10; i++) {
+    const sample = new Room('scramble-' + i, 'web')
+    const p1 = sample.add({ name: 'A', look: 1 })
+    sample.add({ name: 'B', look: 2 })
+    sample.deal()
+    if (p1.rackOrder.some((slot, index) => slot !== index)) scrambled = true
+  }
+  assert.ok(scrambled, 'rackOrder should be shuffled per round')
   assert.equal(room.view(guest).players[1].card, null)
   assert.deepEqual(room.view(guest).hidden, [])
   assert.equal(move(host, 'guess', null, guest.card), false)

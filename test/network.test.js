@@ -160,7 +160,8 @@ test('WebSocket play, reconnection and Discord separation', { timeout: 26000 }, 
   assert.equal(reach.type, 'reach')
   assert.equal(reach.id, sa.me)
   assert.ok(Number.isFinite(reach.at))
-  const folded = 1 << sa.deck.findIndex((c) => c.key === sa.players[1].card)
+  const folded = reach.folded
+  assert.ok(folded > 0 && (folded & (folded - 1)) === 0 && folded < 1 << sa.deck.length)
   assert.deepEqual(reach, { type: 'reach', at: reach.at, id: sa.me, turn: sa.turn, folded })
   a.send({ type: 'hide', key: sa.players[1].card, value: false, turn: sa.turn, compact: true })
   assert.deepEqual(await a.next(), { type: 'board', turn: sa.turn, hidden: [] })
@@ -199,6 +200,7 @@ test('WebSocket play, reconnection and Discord separation', { timeout: 26000 }, 
   assert.equal(resumed.state.asker, sb.me)
   assert.equal(resumed.state.players[0].yaw, 1.2)
   assert.equal(resumed.state.players[0].folded, folded)
+  assert.equal(resumed.state.players[0].rackOrder, undefined)
   assert.equal(resumed.state.players[1].card, null)
   assert.deepEqual(resumed.state.hidden, [])
   const token = async (code, instance) =>
